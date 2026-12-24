@@ -36,6 +36,10 @@ const CONSTANTS = {
     randomText: "",
     autoPlay: true,
     rollTable: "",
+    effect: "none",
+    typewriter: false,
+    waitForCanvas: true,
+    playlist: "",
   },
   SETTING: {
     DEBUG: "debug",
@@ -47,6 +51,7 @@ const CONSTANTS = {
       ICON: "fas fa-gear",
     },
     DEFAULT_OPTIONS: "default-options",
+    PRESETS: "presets",
     SHOW_JOURNAL_HEADER: "show-journal-header-transition",
   },
   TEMPLATE: {

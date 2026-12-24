@@ -4,8 +4,9 @@
   "description": "Show a transition between scenes or present a journal page or macro as a slide in Foundry VTT.",
   "version": "14.0.0",
   "compatibility": {
-    "minimum": "13",
-    "verified": "14"
+    "minimum": "14",
+    "verified": "14",
+    "maximum": "14"
   },
   "authors": [
     {
@@ -22,6 +23,7 @@
   ],
   "esmodules": ["module.js"],
   "scripts": [],
+  "documentTypes": { "RegionBehavior": { "play": {} } },
   "styles": ["styles/module.css"],
   "languages": [
     {
@@ -47,14 +49,7 @@
   "persistentStorage": false,
   "relationships": {
     "systems": [],
-    "requires": [
-      {
-        "id": "socketlib",
-        "type": "module",
-        "manifest": "https://raw.githubusercontent.com/manuelVo/foundryvtt-socketlib/develop/module.json",
-        "compatibility": {}
-      }
-    ],
+    "requires": [],
     "conflicts": []
   },
   "socket": true,

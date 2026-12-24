@@ -3,6 +3,13 @@ import TransitionForm from "./forms/edit-transition-form.js";
 
 /** Register the world defaults, journal shortcut and client debug setting. */
 export function registerSettings() {
+  game.settings.register(CONSTANTS.MODULE.ID, CONSTANTS.SETTING.PRESETS, {
+    scope: "world",
+    config: false,
+    restricted: true,
+    type: Array,
+    default: [],
+  });
   game.settings.registerMenu(CONSTANTS.MODULE.ID, CONSTANTS.SETTING.DEFAULT_OPTIONS_MENU.KEY, {
     name: CONSTANTS.SETTING.DEFAULT_OPTIONS_MENU.NAME,
     hint: CONSTANTS.SETTING.DEFAULT_OPTIONS_MENU.HINT,

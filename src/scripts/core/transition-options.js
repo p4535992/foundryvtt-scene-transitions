@@ -1,4 +1,6 @@
-import CONSTANTS from "./constants.js";
+import CONSTANTS from "../constants.js";
+import { applyTable } from "../providers/rolltable.js";
+import { pickBackground } from "../providers/folder.js";
 
 /** Only authored fields belong in scene flags. Never merge into a setting or another scene. */
 export class SceneTransitionOptions {
@@ -35,71 +37,12 @@ function pick(items) {
   return items[Math.floor(Math.random() * items.length)] ?? "";
 }
 
-// A scene result contributes presentation only. The destination, audience and trigger
-// always belong to the original scene. Never roll another scene's table recursively.
-async function applyTable(options) {
-  const table = game.tables.get(options.rollTable);
-  if (!table?.visible) throw new Error(game.i18n.localize("scene-transitions.tableMissing"));
-  const source = table.formula ? table : await table.normalize({ save: false });
-  const { results } = await source.roll({ recursive: false });
-  const result = results[0];
-  if (!result) throw new Error(game.i18n.localize("scene-transitions.tableEmpty"));
-  const sceneId = /^Scene\.([^.]+)$/.exec(result.documentUuid)?.[1];
-  if (sceneId) {
-    const scene = game.scenes.get(sceneId);
-    const slide = scene?.visible && sceneOptions(scene);
-    if (!slide) throw new Error(game.i18n.localize("scene-transitions.tableSceneMissing"));
-    for (const key of [
-      "content",
-      "randomText",
-      "fontColor",
-      "fontSize",
-      "bgImg",
-      "bgFolder",
-      "bgColor",
-      "transparent",
-      "bgOpacity",
-      "bgPos",
-      "bgSize",
-      "bgLoop",
-      "bgMuted",
-      "audio",
-      "volume",
-      "audioLoop",
-      "fadeIn",
-      "delay",
-      "fadeOut",
-    ]) {
-      options[key] = slide[key];
-    }
-    return;
-  }
-  // A table author can differ from the GM who broadcasts the slide. Treat
-  // descriptions as captions and omit private blocks from the shared text.
-  let text = result.name?.trim();
-  if (!text && result.description) {
-    const template = document.createElement("template");
-    template.innerHTML = result.description;
-    for (const hidden of template.content.querySelectorAll(".secret,script,style")) hidden.remove();
-    text = template.content.textContent.trim();
-  }
-  if (!text && !result.img) throw new Error(game.i18n.localize("scene-transitions.tableEmpty"));
-  if (text) {
-    options.content = foundry.utils.escapeHTML(text);
-    delete options.randomText;
-  }
-  if (result.img) {
-    options.bgImg = result.img;
-    delete options.bgFolder;
-  }
-}
-
 /** Resolve random choices once on the sender so every viewer sees the same slide. */
 export async function resolveChoices(input) {
   const options = { ...input };
   if (options.rollTable) {
     try {
-      await applyTable(options);
+      await applyTable(options, sceneOptions);
     } catch (error) {
       if (game.user.isGM)
         ui.notifications.warn(game.i18n.format("scene-transitions.tableError", { reason: error.message }));
@@ -118,11 +61,7 @@ export async function resolveChoices(input) {
   }
   if (options.bgFolder) {
     try {
-      const picker = foundry.applications.apps.FilePicker.implementation;
-      const { files } = await picker.browse("data", options.bgFolder);
-      const images = files.filter((path) => /\.(avif|gif|jpe?g|png|svg|webp)(?:[?#]|$)/i.test(path));
-      if (!images.length) throw new Error(game.i18n.localize("scene-transitions.noImages"));
-      options.bgImg = pick(images);
+      options.bgImg = await pickBackground(options.bgFolder);
     } catch (error) {
       ui.notifications.warn(game.i18n.format("scene-transitions.folderError", { reason: error.message }));
     }

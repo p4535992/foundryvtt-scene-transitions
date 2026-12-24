@@ -1,10 +1,11 @@
-import API from "./api.js";
+import { start } from "../core/transition-manager.js";
 
 /** Play a supported journal page without activating a scene. */
-export async function playPage(page) {
+export function slideForPage(page) {
   const slide = { sceneID: false, activateScene: false, content: "", bgImg: "" };
   if (page?.type === "text") {
     const doc = new DOMParser().parseFromString(page.text?.content ?? "", "text/html");
+    for (const hidden of doc.querySelectorAll(".secret,script,style")) hidden.remove();
     const image = doc.querySelector("img");
     slide.bgImg = image?.getAttribute("src") ?? "";
     image?.remove();
@@ -15,8 +16,14 @@ export async function playPage(page) {
       slide.bgLoop = page.video?.loop;
       slide.volume = page.video?.volume;
     }
-  } else return ui.notifications.warn(game.i18n.localize("scene-transitions.noPage"));
-  await API.macro(slide, true);
+  } else throw new Error(game.i18n.localize("scene-transitions.noPage"));
+  return slide;
+}
+
+/** Start the selected journal page for the group. */
+export async function playPage(page) {
+  if (!page) return ui.notifications.warn(game.i18n.localize("scene-transitions.noPage"));
+  await start(slideForPage(page));
 }
 
 /** Let the GM select a page when a journal contains multiple slides. */

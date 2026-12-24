@@ -34,12 +34,12 @@ Keep the ID, title and version in [src/module.json](../src/module.json) and [src
 Create a local `foundryconfig.json` using [the example](../foundryconfig.example.json). Set `dataPath` to an absolute path ending in `Data`. Configure a profile for your installed Foundry version using its Node entry point or its desktop executable. Keep the config out of Git.
 
 1. Run `npm run dev` for a development build. Run `npm run link` to link it to `Data/modules/scene-transitions`. The command refuses to replace an existing installation.
-2. Start Foundry normally or use `npm run foundry` with the configured default profile. Enable socketlib and Scene Transitions in a test world.
+2. Start Foundry normally or use `npm run foundry` with the configured default profile. Enable Scene Transitions on Foundry 14 in a test world.
 3. Use `npm run watch` to rebuild files as you edit. For the Vite proxy, run `npm run hot` and open `http://127.0.0.1:30001`. The default Foundry URL is `http://127.0.0.1:30000`.
 
 ### Check playback with two clients
 
-The Node tests use substitutes for Foundry and socketlib. Before changing the verified generation, open a test world as GM and in a second browser session as a player. Click inside both clients to allow audio.
+The Node tests use substitutes for Foundry's native query registry and users. Before changing the verified generation, open a test world as GM and in a second browser session as a player. Click inside both clients to allow audio.
 
 1. Save a transition on scene A with a transparent image, audio, text and zero duration. Reopen it and check the values. Give scene B a video and a different font size.
 2. Play B, dismiss it as GM, then play A. Both clients should load the right scene and show only its media and text. Start another slide during a fade and check that the old timer leaves it open.
@@ -49,6 +49,14 @@ The Node tests use substitutes for Foundry and socketlib. Before changing the ve
 6. On Foundry 14, open **Scene Configuration → Transitions**. Try a RollTable in **Play preview** and confirm the player sees nothing. Save and reopen the scene to check the selected table.
 7. Activate the scene normally and check for one shared result. Visit another scene privately and return. Only the GM should see that visit. Test a linked scene result and confirm it leaves the destination unchanged.
 8. Disable **Play on scene open** and switch away and back. Verify that **Play Transition** still works and that saving a scene with no transition leaves its flags untouched.
+9. In **Library**, create two presets and add them to the playlist. Pause, resume and skip from the GM overlay. Check that the player follows each action. Run a players-only macro with `waitUntilFinished: true` and ensure it resolves after the last slide.
+10. Add a **Play Transition** Region behavior and choose **Only the triggering user**. Check that a player token entering the region plays the slide on that client.
+
+## Runtime and queries
+
+`src/scripts/core/transition-manager.js` resolves choices once, dispatches through `src/scripts/socket/module-socket.js` and tracks the current sequence. `transition-player.js` owns the overlay, timers, canvas wait and media. The providers select tables, journals and folders. The native Region behavior is declared in the manifest and registered during initialization.
+
+The module registers `scene-transitions.executeAction` and `scene-transitions.wait` in `CONFIG.queries`. Each receiver resolves the sender from the Foundry query context and authorizes an active GM. Group commands use `foundry.documents.User.queryMany`. A bounded `User.query` waits up to four seconds for a playback ID and repeats while active. Previews and private visits run locally.
 
 ## Compendium edits
 

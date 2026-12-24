@@ -4,6 +4,9 @@
 
 ### Added
 
+- Add a playback API, lifecycle hooks, waitable playlists, world presets, JSON import and export, session history and a native Region behavior.
+- Add canvas loading checks, pause and skip controls, motion effects, typewriter text and viewer-specific placeholders.
+- Show the current slide number and playlist length in the local preview and GM controls.
 - Edit and preview transitions in a dedicated Foundry 14 scene configuration tab.
 - Play configured transitions on scene entry. The GM can turn off **Play on scene open** per scene.
 - Select a world RollTable for randomized captions, images or another scene's complete transition.
@@ -14,12 +17,15 @@
 
 ### Changed
 
+- Require Foundry VTT 14 and use native user queries for GM commands and completion tracking.
+- Use the first result of one native RollTable roll on each play or preview, including consecutive repeats.
 - Verify the module on Foundry VTT 14.371. New scene transitions default to activating the scene. Saved choices and world defaults still take precedence.
 - Restrict shared transitions to GMs. Players can run local slides and dismiss them when allowed.
 - Build the example macro compendium from its JSON source when preparing a release.
 
 ### Fixed
 
+- Keep the game covered between opaque slides. Preserve the current zoom or pan during a fade and keep completed effects from restarting on resume.
 - Restore editing, saving, media playback and scene activation on Foundry VTT 14 ([#50](https://github.com/p4535992/foundryvtt-scene-transitions/issues/50), [#51](https://github.com/p4535992/foundryvtt-scene-transitions/issues/51)).
 - Isolate each slide's settings, media and timers when moving between scenes or reusing a macro ([#42](https://github.com/p4535992/foundryvtt-scene-transitions/issues/42)).
 - Keep slides visible under the hidden interface rules of Monk's Common Display ([#46](https://github.com/p4535992/foundryvtt-scene-transitions/issues/46)).

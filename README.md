@@ -13,17 +13,20 @@ Scene Transitions lets a GM show players a title card, an image or a video while
 [![Foundry Hub Endorsements](https://img.shields.io/endpoint?logoColor=white&url=https%3A%2F%2Fwww.foundryvtt-hub.com%2Fwp-json%2Fhubapi%2Fv1%2Fpackage%2Fscene-transitions%2Fshield%2Fendorsements&style=for-the-badge)](https://www.foundryvtt-hub.com/package/scene-transitions/)
 ![GitHub all releases](https://img.shields.io/github/downloads/p4535992/foundryvtt-scene-transitions/total?style=for-the-badge)
 
-![Example of a transition between scenes](wiki/img/scene_transations_video.gif)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="wiki/img/v14/player-view.png">
+  <img src="wiki/img/v14/player-view.gif" alt="Player view of the Moonkeep and Emberlight title cards with animated text" width="688">
+</picture>
 
-[Watch the MP4](wiki/img/scene_transations_video.mp4) · [Macro options](wiki/api.md) · [Changelog](CHANGELOG.md)
+[Watch in WebM](wiki/img/v14/player-view.webm) · [Foundry 14 screenshots and demos](wiki/gallery.md) · [Macro options](wiki/api.md) · [Changelog](CHANGELOG.md)
 
 ## Installation
 
-This branch targets **Foundry VTT 14** and keeps **13** as the minimum generation. **[socketlib](https://github.com/manuelVo/foundryvtt-socketlib)** is required. See the [changelog](CHANGELOG.md) for changes awaiting release.
+This branch requires **Foundry VTT 14**. It uses Foundry's native user queries for shared playback. See the [changelog](CHANGELOG.md) for changes awaiting release.
 
 1. In Foundry Setup, open **Add-on Modules → Install Module**.
 2. Search for **Scene Transitions** or paste the [latest stable manifest URL](https://github.com/p4535992/foundryvtt-scene-transitions/releases/latest/download/module.json) into **Manifest URL**.
-3. Install the module and its dependency. In your world, open **Manage Modules**, enable **socketlib** and **Scene Transitions**, then save.
+3. Install the module. In your world, open **Manage Modules**, enable **Scene Transitions**, then save.
 
 For Foundry VTT 9, use the [legacy manifest](https://raw.githubusercontent.com/DM-miX/scene-transitions/master/module.json).
 
@@ -35,13 +38,15 @@ For Foundry VTT 9, use the [legacy manifest](https://raw.githubusercontent.com/D
 
 When the GM activates a scene, the group sees the same transition. A private visit or a login plays it only on that client. Returning to a scene plays it again. Redrawing the canvas or switching levels within the same scene keeps the current slide.
 
-Right-click a scene and choose **Play Transition** to start it manually. **Audience → Activate Scene** controls whether that command also switches scenes. Use **Edit Transition** to update a saved transition or **Delete Transition** to remove it. Foundry 13 uses the standalone editor. In module settings, **Configure Default Options** sets the starting values for new transitions.
+Right-click a scene and choose **Play Transition** to start it manually. **Audience → Activate Scene** controls whether that command also switches scenes. Use **Edit Transition** to update a saved transition or **Delete Transition** to remove it. In module settings, **Configure Default Options** sets the starting values for new transitions.
 
-![Foundry 14 scene configuration with live preview and a selected RollTable](wiki/img/scene-transitions-tab-v14.png)
+<img src="wiki/img/v14/effects.png" width="600" alt="Foundry 14 scene settings with a Moonkeep preview, slow zoom, typewriter text and loading options">
 
-[Earlier editor](wiki/img/preview.png) · [Earlier preview](wiki/img/preview2.png)
+### Control playback
 
-### End a transition
+As GM, click **Pause** to freeze the slide, text effects and media. Click **Resume** to continue or **Next** to advance a playlist. With **Keep the slide visible until the scene is ready** enabled in **Playback**, a timed slide waits for this client's scene to load. After 30 extra seconds the slide closes even if the canvas failed to load.
+
+[Watch the GM controls](wiki/img/v14/gm-controls.webm) · [Compare the GM and player views](wiki/gallery.md#at-the-table)
 
 Click **×** at the top of the slide to dismiss it early. With **End Transition for Everyone** enabled, the GM's button closes the slide for all viewers. **Allow Players to End Transition** lets each player dismiss their own slide. Set **Duration** to **0** to keep a slide open until someone dismisses it.
 
@@ -51,8 +56,28 @@ If you use **Hide for GM**, right-click the configured scene and choose **End Sc
 await game.modules.get("scene-transitions").api.end();
 ```
 
+### Presets and playlists
+
+Open **Transitions → Library**. Give a slide a name and choose **Save slide as preset**. This saves one slide immediately for the world. **Apply** copies its settings into the editor. **Add to list** adds a reference to the preset in the current scene's playlist. Use the arrows to reorder entries. A playlist replaces the single slide until you remove its last entry.
+
+Use **Play preview** to check the sequence. The preview and GM controls show the current slide number and playlist length. Save the scene to keep it. Updating a preset affects any playlist using it. Standalone copies stay unchanged. **Recent transitions** shows the last 20 displays on this client during the current session.
+
+<img src="wiki/img/v14/library.png" width="600" alt="Library with two presets queued and the first slide playing locally">
+
+[Build and preview a playlist in WebM](wiki/img/v14/playlist.webm) · [View the GIF](wiki/img/v14/playlist.gif)
+
+**Export JSON** downloads draft settings. **Import JSON** validates them, keeps basic text formatting and loads the draft for review. Review media paths before saving. Playlist entries and RollTables refer to IDs in the current world.
+
+### Trigger from a region
+
+Create a Region and add the **Play Transition** behavior. Choose a scene with a transition or leave the source empty to use the Region's scene. By default a token moving into the Region triggers the slide for everyone. You can select different events, target only the triggering user or disable the behavior after one use. The active GM runs it and the destination stays unchanged.
+
+[See the Region behavior settings](wiki/img/v14/region.png)
+
 ### Choose what appears
 
+- Select **Slow zoom**, **Pan** or **Blur to focus** and enable **Typewriter text** in **Playback**. Clients requesting reduced motion skip these effects.
+- Insert `{{user.name}}` or `{{scene.name}}` in the text to personalize the slide for each viewer.
 - For a transparent PNG over the map, enable **Show the scene behind the image** and set **Opacity** to **1** to preserve the image's own transparency.
 - For a different tip or piece of lore each time, enter one choice per line in **Random text**. Use **Random image folder** to pick an image from a folder in User Data. The GM's client makes each choice once and sends the result to all viewers.
 - With **Share Media** enabled, choose a fixed image or video and click **Open in Share Media** to select recipients in that module.
@@ -63,9 +88,11 @@ Select a world RollTable next to **Play on scene open**. Click **Play preview** 
 
 - Use the result's name for a caption and its image for a background. A result with no name can use its description. Missing fields keep the scene's own choices.
 - For a complete alternative, drag a configured scene into the table as a document result. Its text, media, timing and appearance play over the original destination. The original audience settings apply. Linked scenes do not roll their own tables.
-- Foundry uses the table's formula and ranges. The first matching result is used. Previewing and playing leave the chat and drawn flags untouched. Results may repeat.
+- Each play or preview uses the first result of one Foundry roll. Consecutive rolls can give the same result. Group playback shares that roll with everyone. The module leaves chat and the table's drawn flags untouched.
 
-The activating GM rolls once for the group. A private visit uses that user's access to the table and linked scene. When a result is unavailable, the module falls back to the scene's settings.
+On a private visit, the viewer needs access to the table and any linked scene. When a result is unavailable, the module falls back to the scene's settings.
+
+[Watch two previews in WebM](wiki/img/v14/rolltable.webm) · [View the GIF](wiki/img/v14/rolltable.gif)
 
 ### From a journal
 

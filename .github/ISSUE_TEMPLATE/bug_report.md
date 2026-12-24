@@ -17,7 +17,7 @@ Include the media type, relevant options and whether playback started from a sce
 ### Environment
 
 - Foundry version and game system
-- Scene Transitions and socketlib versions
+- Scene Transitions version
 - Browser or desktop client and hosting service
 - Other enabled modules, if relevant
 

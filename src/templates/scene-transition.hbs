@@ -1,9 +1,18 @@
 <div id="scene-transitions" class="scene-transitions" role="region" aria-label="{{localize "scene-transitions.scene.config.title"}}">
     {{#if showCloseButton}}
+    <div class="st-controls">
+    {{#if showControls}}
+    {{#if position}}<span class="st-position" role="status">{{position}}</span>{{/if}}
+    <button type="button" data-action="pause" aria-label="{{localize 'scene-transitions.pause'}}" title="{{localize 'scene-transitions.pause'}}"><i class="fa-solid fa-pause"></i></button>
+    {{#if hasNext}}
+    <button type="button" data-action="skip" aria-label="{{localize 'scene-transitions.next'}}" title="{{localize 'scene-transitions.next'}}"><i class="fa-solid fa-forward-step"></i></button>
+    {{/if}}
+    {{/if}}
     <button type="button" id="scene-transitions-close-button" data-action="close"
             aria-label="{{localize "scene-transitions.endSceneTransition"}}" data-tooltip="{{localize "scene-transitions.endSceneTransition"}}">
         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
     </button>
+    </div>
     {{/if}}
     <div class="scene-transitions-bg"></div>
     <div class="scene-transitions-content">{{{content}}}</div>

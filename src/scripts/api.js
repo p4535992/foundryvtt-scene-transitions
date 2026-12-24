@@ -1,115 +1,164 @@
-import { SceneTransition } from "./scene-transition.js";
-import { resolveChoices, sceneOptions, worldDefaults } from "./scene-transition-options.js";
-import { sceneTransitionsSocket } from "./socket.js";
-
-let activationTimer;
-let request = 0;
-
-/** Separate a group activation from a private visit, login or canvas redraw. */
-export function registerScenePlayback() {
-  let viewed;
-  const enter = async (scene, { shared = false, alreadyPlayed = false } = {}) => {
-    if (!shared && viewed === scene?.id) return;
-    viewed = scene?.id;
-    const current = ++request;
-    clearTimeout(activationTimer);
-    const prior = SceneTransition.activeTransition;
-    if (prior?.autoSceneId && prior.autoSceneId !== viewed) prior.destroy(true);
-    if (!scene || alreadyPlayed) return;
-    const options = sceneOptions(scene);
-    if (!options?.autoPlay) return;
-    const slide = { ...options, activateScene: false, autoSceneId: scene.id };
-    if (shared) return macro(slide, true);
-    // Visiting a scene or joining the world must never interrupt another viewer.
-    const local = await resolveChoices(slide);
-    if (current === request) await executeAction({ ...local, gmEndAll: false });
-  };
-  Hooks.on("updateScene", (scene, changes, operation, userId) => {
-    if (changes.active !== true) return;
-    // Called on every client before Foundry draws the newly active scene.
-    return enter(scene, { shared: true, alreadyPlayed: operation.sceneTransitionsPlayed || game.user.id !== userId });
-  });
-  Hooks.on("canvasInit", (board) => {
-    if (game.ready) return enter(board.scene);
-  });
-  Hooks.on("canvasTearDown", (_board, options) => {
-    if (options?.nextScene === null) return enter(null);
-  });
-  Hooks.once("ready", () => enter(canvas.scene));
-}
+import { start, control, end, executeAction } from "./core/transition-manager.js";
+import {
+  getTransition,
+  setTransition,
+  listPresets,
+  getPreset,
+  savePreset,
+  deletePreset,
+  exportTransition,
+  importTransition,
+} from "./core/library.js";
+import { SceneTransition, getHistory, clearHistory } from "./core/transition-player.js";
+import { slideForPage } from "./providers/journal.js";
+import { moduleSocket } from "./socket/module-socket.js";
 
 /**
- * Display a slide on this client or dismiss its current slide.
- * @param {object} options Resolved socket payload.
+ * @typedef {Partial<Omit<typeof import("./constants.js").default.DEFAULT_SETTING,"content"|"bgImg">> & {content?:string|string[],bgImg?:string|string[]}} SlideOptions
+ * @typedef {SlideOptions & {sceneID?:string|false,users?:string[],audience?:"everyone"|"others"|"players"|"self",waitUntilFinished?:boolean}} PlaybackOptions
  */
-async function executeAction(options) {
-  if (options.action === "end") {
-    return SceneTransition.activeTransition?.destroy();
-  }
-  clearTimeout(activationTimer);
-  await SceneTransition.play(options, end);
+
+/** Start a slide on the selected clients. Players always run locally.
+ * @param {PlaybackOptions} options Slide settings and audience.
+ */
+async function play(options) {
+  await start(options);
 }
 
-/**
- * Dispatch a transition. The caller retains ownership of its options and recipient array.
- * @param {Partial<Omit<typeof import("./constants.js").default.DEFAULT_SETTING, "content"|"bgImg">> & {content?:string|string[], bgImg?:string|string[], sceneID?:string|false, users?:string[], fromSocket?:boolean, action?:"end"}} input Transition settings.
- * @param {boolean} [showMe] Also include the requesting client.
+/** Use the saved configuration of a world scene.
+ * @param {string} sceneId World scene ID or UUID.
+ * @param {PlaybackOptions} [overrides] Per-play overrides.
+ */
+async function playScene(sceneId, overrides = {}) {
+  const options = getTransition(sceneId);
+  if (!options) throw new Error(game.i18n.localize("scene-transitions.tableSceneMissing"));
+  await play({ ...options, ...overrides, sceneID: sceneId.replace(/^Scene\./, "") });
+}
+
+/** Present a supported journal page. A journal UUID selects its first supported page.
+ * @param {string} uuid Journal entry or page UUID.
+ * @param {PlaybackOptions} [options] Presentation settings.
+ */
+async function playJournal(uuid, options = {}) {
+  const doc = await foundry.utils.fromUuid(uuid);
+  const page = doc?.pages?.contents.find((p) => ["image", "video", "text"].includes(p.type)) ?? doc;
+  if (!page?.visible) throw new Error(game.i18n.localize("scene-transitions.noPage"));
+  await play({ ...options, ...slideForPage(page) });
+}
+
+/** Play a world or compendium table by UUID or world ID.
+ * @param {string} uuid Table reference.
+ * @param {PlaybackOptions} [options] Fallback slide and audience.
+ */
+async function playRollTable(uuid, options = {}) {
+  await play({ ...options, rollTable: uuid });
+}
+
+/** Preview a transition on this client without activating a scene.
+ * @param {PlaybackOptions} options Slide settings.
+ */
+async function preview(options) {
+  await start(options, { preview: true });
+}
+
+/** Play an ordered list of slides or preset names. A zero duration waits for skip or end.
+ * @param {Array<string|SlideOptions>} items Slides in display order.
+ * @param {PlaybackOptions} [options] Shared audience and playback options.
+ */
+async function playPlaylist(items, options = {}) {
+  if (!Array.isArray(items) || !items.length) throw new TypeError("Expected at least one slide.");
+  await start(options, { items });
+}
+
+/** Play a world preset by ID or name.
+ * @param {string} ref Preset name or ID.
+ * @param {PlaybackOptions} [overrides] Per-play settings.
+ */
+async function playPreset(ref, overrides = {}) {
+  await play({ ...getPreset(ref).options, ...overrides });
+}
+
+/** Test whether an overlay is active on this client. */
+function isPlaying() {
+  return Boolean(SceneTransition.activeTransition);
+}
+/** Pause the running slide and its media. */
+async function pause() {
+  await control("pause");
+}
+/** Resume the running slide. */
+async function resume() {
+  await control("resume");
+}
+/** End the current slide and advance to the next item if present. */
+async function skip() {
+  await control("skip");
+}
+
+/** Keep the original macro signature and recipient selection.
+ * @param {PlaybackOptions & {fromSocket?:boolean,action?:"end"}} input Transition settings.
+ * @param {boolean} [showMe] Include the requesting GM.
  */
 async function macro(input, showMe = false) {
   if (input.fromSocket) return executeAction(input);
-  if (!game.user.isGM) {
-    if (showMe) return executeAction(await resolveChoices(input));
-    return;
-  }
-  if (!sceneTransitionsSocket) throw new Error(game.i18n.localize("scene-transitions.socketUnavailable"));
-  const current = ++request;
-  // Skipping an overlay does not cancel its destination. A replacement slide does.
-  if (input.action !== "end") clearTimeout(activationTimer);
-  const options = { ...(await resolveChoices(input)), fromSocket: true };
-  if (current !== request) return;
-
-  // Only the initiating GM activates a scene, even when their own overlay is hidden.
-  const scene =
-    options.action !== "end" && options.sceneID && options.activateScene && game.scenes.get(options.sceneID);
-  if (scene) {
-    const preload = game.release.generation >= 14 ? { broadcast: true } : true;
-    game.scenes.preload(scene.id, preload).catch((error) => console.warn("Scene Transitions | Preload failed", error));
-  }
-  if (input.users?.length) {
-    const recipients = new Set(input.users);
-    if (showMe) recipients.add(game.user.id);
-    else recipients.delete(game.user.id);
-    options.users = [...recipients];
-    await sceneTransitionsSocket.executeForUsers("executeAction", [...recipients], options);
-  } else if (showMe) await sceneTransitionsSocket.executeForEveryone("executeAction", options);
-  else await sceneTransitionsSocket.executeForOthers("executeAction", options);
-
-  if (scene && current === request) {
-    activationTimer = setTimeout(
-      () =>
-        scene
-          .activate({ updateOptions: { sceneTransitionsPlayed: true } })
-          .catch((error) => ui.notifications.error(error.message)),
-      options.fadeIn ?? worldDefaults().fadeIn,
-    );
-  }
-}
-
-/** End playback for everyone as GM or dismiss the caller's own slide as a player. */
-async function end() {
-  if (game.user.isGM) return macro({ action: "end" }, true);
-  if (SceneTransition.activeTransition?.options.allowPlayersToEnd) return executeAction({ action: "end" });
+  if (!game.user.isGM && !showMe) return;
+  const options = { ...input, audience: showMe ? "everyone" : "others" };
+  if (input.users?.length && showMe) options.users = [...new Set([...input.users, game.user.id])];
+  if (input.action === "end") return control("end", options);
+  await start(options, { legacy: true });
 }
 
 export default {
-  /** Play a transition for a group of users. */
-  macro,
-  /** End a long transition without waiting for the timer. */
+  /** Start playback with explicit options. */
+  play,
+  /** Play a scene configuration. */
+  playScene,
+  /** Play a journal page or entry. */
+  playJournal,
+  /** Roll a table and present the result. */
+  playRollTable,
+  /** Play a world preset. */
+  playPreset,
+  /** Play an ordered sequence. */
+  playPlaylist,
+  /** Show an isolated local preview. */
+  preview,
+  /** Read a scene configuration. */
+  getTransition,
+  /** Update the scene configuration as GM. */
+  setTransition,
+  /** List reusable world slides. */
+  listPresets,
+  /** Create or update a preset. */
+  savePreset,
+  /** Remove a preset. */
+  deletePreset,
+  /** Serialize settings to JSON. */
+  exportTransition,
+  /** Parse settings from JSON. */
+  importTransition,
+  /** Read the last twenty local displays. */
+  getHistory,
+  /** Clear local playback history. */
+  clearHistory,
+  /** Check this client's playback. */
+  isPlaying,
+  /** Pause the current slide. */
+  pause,
+  /** Resume the current slide. */
+  resume,
+  /** Advance past one slide. */
+  skip,
+  /** Terminate playback and the remaining sequence. */
   end,
-  /** Play a received transition on this client. */
+  /** Dispatch a legacy macro. */
+  macro,
+  /** Use the native Foundry query service. */
+  socket: moduleSocket,
+  /** Execute a local playback command. */
   executeAction,
-  /** Accept the original socket handler's positional argument. */
+  /** Handle a legacy local action. */
   executeActionArr: executeAction,
-  /** Accept the original macro receiver's positional argument. */
+  /** Handle a legacy local macro. */
   macroArr: executeAction,
 };

@@ -1,17 +1,18 @@
 import "./styles/module.scss";
-import API, { registerScenePlayback } from "./scripts/api.js";
+import API from "./scripts/api.js";
+import { registerScenePlayback, registerQueries } from "./scripts/core/transition-manager.js";
+import { registerRegionBehavior } from "./scripts/integrations/region.js";
 import CONSTANTS, { MODULE_ID } from "./scripts/constants.js";
 import { editSceneTransition, registerEditor } from "./scripts/forms/edit-transition-form.js";
 import { registerSettings } from "./scripts/settings.js";
-import { registerSocket } from "./scripts/socket.js";
-import { SceneTransition } from "./scripts/scene-transition.js";
-import { sceneOptions } from "./scripts/scene-transition-options.js";
-import { playJournal, playPage } from "./scripts/utils.js";
+import { SceneTransition } from "./scripts/core/transition-player.js";
+import { sceneOptions } from "./scripts/core/transition-options.js";
+import { playJournal, playPage } from "./scripts/providers/journal.js";
 
-Hooks.once("socketlib.ready", () => registerSocket(API.executeAction));
 Hooks.once("init", () => {
   registerSettings();
-  registerSocket(API.executeAction);
+  registerQueries();
+  registerRegionBehavior();
 });
 Hooks.once("setup", () => {
   game.modules.get(MODULE_ID).api = API;
@@ -25,11 +26,8 @@ function rowId(row) {
   return sceneId ?? pageId ?? entryId ?? documentId;
 }
 
-// Foundry 13 passes a row to callback. Version 14 passes the event and the row to onClick.
 function menuItem(label, icon, visible, callback) {
   const key = MODULE_ID + "." + label;
-  if (game.release.generation < 14)
-    return { name: key, icon: '<i class="fa-solid fa-' + icon + '"></i>', condition: visible, callback };
   return { label: key, icon: "fa-solid fa-" + icon, visible, onClick: (event, row) => callback(row) };
 }
 
@@ -82,7 +80,7 @@ Hooks.on("getJournalEntryPageContextOptions", (app, items) => {
 
 function addJournalButton(sheet, html) {
   if (!game.user.isGM || !game.settings.get(MODULE_ID, CONSTANTS.SETTING.SHOW_JOURNAL_HEADER)) return;
-  const header = (html.jquery ? html[0] : html).querySelector(".window-header");
+  const header = html.querySelector(".window-header");
   if (!header || header.querySelector(".play-transition") || !sheet.document?.pages?.size) return;
   const button = document.createElement("button");
   button.type = "button";
@@ -95,4 +93,3 @@ function addJournalButton(sheet, html) {
   header.querySelector(".window-title")?.after(button);
 }
 Hooks.on("renderJournalEntrySheet", addJournalButton);
-Hooks.on("renderJournalSheet", addJournalButton);

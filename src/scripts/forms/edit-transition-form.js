@@ -1,6 +1,9 @@
 import CONSTANTS, { MODULE_ID } from "../constants.js";
-import { SceneTransitionOptions, worldDefaults, sceneOptions, resolveChoices } from "../scene-transition-options.js";
-import { scheduleSlideEnd, styleSlide } from "../scene-transition.js";
+import { SceneTransitionOptions, worldDefaults, sceneOptions } from "../core/transition-options.js";
+import { bindLibrary } from "./library.js";
+import { startEffects, expandText } from "../effects/slide-effects.js";
+import { resolveSlides } from "../core/transition-manager.js";
+import { scheduleSlideEnd, slidePosition, styleSlide } from "../core/transition-player.js";
 
 const { ApplicationV2, HandlebarsApplicationMixin } = foundry.applications.api;
 const FLAG_PREFIX = `flags.${MODULE_ID}.transition.options.`;
@@ -20,6 +23,12 @@ function editorContext(scene, tab) {
   return {
     ...options,
     tables,
+    effects: {
+      none: "scene-transitions.none",
+      zoom: "scene-transitions.zoom",
+      pan: "scene-transitions.pan",
+      blur: "scene-transitions.blur",
+    },
     prefix: tab ? FLAG_PREFIX : "",
     isEdit: Boolean(scene),
     embedded: Boolean(tab),
@@ -38,7 +47,7 @@ function editorContext(scene, tab) {
 /** Register a native V14 sheet part without changing the order of other modules' tabs. */
 export function registerEditor() {
   Handlebars.registerHelper("sceneTransitionsEditor", editorContext);
-  if (!game.user.isGM || game.release.generation < 14) return;
+  if (!game.user.isGM) return;
   const sheet = foundry.applications.sheets.SceneConfig;
   const tabs = sheet.TABS.sheet.tabs;
   if (tabs.some((tab) => tab.id === MODULE_ID)) return;
@@ -69,7 +78,6 @@ export function registerEditor() {
 
 /** The scene context menu and the native configuration tab edit the same fields. */
 export async function editSceneTransition(scene) {
-  if (game.release.generation < 14) return new TransitionForm({ scene }).render({ force: true });
   const sheet = scene.sheet;
   if (sheet.rendered) sheet.changeTab(MODULE_ID, "sheet");
   else await sheet.render({ force: true, tab: MODULE_ID });
@@ -88,6 +96,8 @@ function bindEditor(root, app) {
   const preview = editor.querySelector(".scene-transitions-preview");
   const button = editor.querySelector(".st-play");
   const audio = editor.querySelector("audio");
+  const next = editor.querySelector(".st-next");
+  let effects;
   const time = editor.querySelector(".st-time");
   const hint = editor.querySelector(".st-table-hint");
   const field = (key) => form.elements.namedItem(prefix + key);
@@ -115,13 +125,16 @@ function bindEditor(root, app) {
     cancelEnd?.();
     clearTimeout(fadeTimer);
     animation?.cancel();
+    effects?.cancel();
+    next.hidden = true;
+    next.onclick = null;
     preview.querySelector("video")?.pause();
     audio.pause();
     if (playing) setPlaying(false);
   }
   function show(slide, live = false) {
     const video = styleSlide(preview, slide, !live);
-    preview.querySelector(".scene-transitions-content").innerHTML = slide.content;
+    preview.querySelector(".scene-transitions-content").innerHTML = expandText(slide.content, app.document?.id);
     const source = audio.getAttribute("src") ?? "";
     if (slide.audio !== source) {
       if (slide.audio) audio.src = slide.audio;
@@ -148,21 +161,35 @@ function bindEditor(root, app) {
     stop();
     setPlaying(true);
     const current = generation;
-    const slide = await resolveChoices(read());
-    if (current !== generation || !editor.isConnected) return;
-    const video = show(slide, true);
-    if (slide.fadeIn) animation = preview.animate({ opacity: [0, 1] }, slide.fadeIn);
-    cancelEnd = scheduleSlideEnd(video, slide.delay, () => {
-      if (slide.fadeOut) animation = preview.animate({ opacity: [1, 0] }, slide.fadeOut);
-      fadeTimer = setTimeout(refresh, slide.fadeOut);
-    });
-    const media = [video, slide.audio && audio].filter(Boolean);
-    for (const element of media) {
-      element.currentTime = 0;
-      element.play().catch((error) => {
-        if (current === generation) ui.notifications.warn(error.message);
+    const slides = await resolveSlides(read());
+    const step = (index) => {
+      if (current !== generation || !editor.isConnected) return;
+      if (index === slides.length) return refresh();
+      effects?.cancel();
+      animation?.cancel();
+      cancelEnd?.();
+      clearTimeout(fadeTimer);
+      audio.pause();
+      preview.querySelector("video")?.pause();
+      const slide = new SceneTransitionOptions(slides[index]);
+      const video = show(slide, true);
+      const position = slidePosition(index, slides.length);
+      if (position) time.value = position + " · " + time.value;
+      effects = startEffects(preview, slide);
+      next.hidden = index === slides.length - 1;
+      next.onclick = () => step(index + 1);
+      cancelEnd = scheduleSlideEnd(video, slide.delay, () => {
+        if (slide.fadeOut) animation = preview.animate({ opacity: [1, 0] }, slide.fadeOut);
+        fadeTimer = setTimeout(() => step(index + 1), slide.fadeOut);
       });
-    }
+      for (const element of [video, slide.audio && audio].filter(Boolean)) {
+        element.currentTime = 0;
+        element.play().catch((error) => {
+          if (current === generation && error.name !== "AbortError") ui.notifications.warn(error.message);
+        });
+      }
+    };
+    step(0);
   });
   editor.querySelector(".st-share")?.addEventListener("click", async () => {
     const src = field("bgImg").value;
@@ -188,6 +215,24 @@ function bindEditor(root, app) {
   const textObserver = new MutationObserver(queueRefresh);
   const content = editor.querySelector("prose-mirror .editor-content");
   if (content) textObserver.observe(content, { childList: true, subtree: true, characterData: true });
+  function apply(options) {
+    for (const [key, value] of Object.entries(options)) {
+      const input = field(key);
+      if (!input) continue;
+      if (input.type === "checkbox") input.checked = value;
+      else if (key === "content") {
+        const replacement = new input.constructor({ value });
+        replacement.name = input.name;
+        replacement.setAttribute("compact", "");
+        textObserver.disconnect();
+        input.replaceWith(replacement);
+        const area = replacement.querySelector(".editor-content");
+        if (area) textObserver.observe(area, { childList: true, subtree: true, characterData: true });
+      } else input.value = value;
+    }
+    refresh();
+  }
+  bindLibrary(editor, { read, apply, field, refresh });
   let observer;
   previews.set(app, () => {
     stop();
@@ -202,13 +247,14 @@ function bindEditor(root, app) {
   } else refresh();
 }
 
-/** Edit a scene or the world defaults using the same native Foundry form. */
+/** Edit world defaults using the same controls as the scene tab. */
 export default class TransitionForm extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS = {
     tag: "form",
+    id: "scene-transitions-defaults",
     classes: ["scene-transitions-form", "standard-form"],
     position: { width: 530, height: 730 },
-    window: { icon: "fa-solid fa-clapperboard", resizable: true },
+    window: { title: "scene-transitions.configureDefaultOptions", icon: "fa-solid fa-clapperboard", resizable: true },
     form: {
       /** Persist the submitted settings before closing. */
       handler: TransitionForm.save,
@@ -221,24 +267,6 @@ export default class TransitionForm extends HandlebarsApplicationMixin(Applicati
   };
 
   static PARTS = { form: { template: CONSTANTS.TEMPLATE.EDIT_TRANSITION_FORM } };
-
-  /** @param {{scene?: object} & Record<string, unknown>} [options] Scene or world editor configuration. */
-  constructor({ scene, ...options } = {}) {
-    super({ ...options, id: scene ? "scene-transitions-form-" + scene.id : "scene-transitions-defaults" });
-    this.scene = scene;
-  }
-
-  /** Identify the scene being edited, including when multiple editors are open. */
-  get title() {
-    return this.scene
-      ? game.i18n.localize("scene-transitions.editSceneTransition") + " — " + this.scene.name
-      : game.i18n.localize("scene-transitions.configureDefaultOptions");
-  }
-
-  /** Populate the form from plain settings, accepting flags written by older versions. */
-  async _prepareContext() {
-    return { document: this.scene };
-  }
 
   /** Keep previews local to the current editor. */
   _onRender(context, options) {
@@ -256,8 +284,7 @@ export default class TransitionForm extends HandlebarsApplicationMixin(Applicati
   /** Store only plain, normalized form values. */
   static async save(event, form, formData) {
     const options = { ...new SceneTransitionOptions(formData.object) };
-    if (this.scene) await this.scene.setFlag(MODULE_ID, "transition", { options });
-    else await game.settings.set(MODULE_ID, CONSTANTS.SETTING.DEFAULT_OPTIONS, options);
+    await game.settings.set(MODULE_ID, CONSTANTS.SETTING.DEFAULT_OPTIONS, options);
   }
 
   /** Restore world defaults, then refresh the form. */
