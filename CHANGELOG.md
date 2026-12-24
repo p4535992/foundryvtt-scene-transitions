@@ -2,9 +2,24 @@
 
 ## [Unreleased]
 
+### Added
+
+- Choose a random background from a User Data folder and a random line of text once per group ([#16](https://github.com/p4535992/foundryvtt-scene-transitions/issues/16), [#18](https://github.com/p4535992/foundryvtt-scene-transitions/issues/18)).
+- Open the selected image or video in Share Media when enabled ([#31](https://github.com/p4535992/foundryvtt-scene-transitions/issues/31)).
+- Show the scene behind transparent images ([#43](https://github.com/p4535992/foundryvtt-scene-transitions/issues/43)).
+- Keep slides open with a duration of zero and end them with the close button or `api.end()` ([#47](https://github.com/p4535992/foundryvtt-scene-transitions/issues/47)).
+
 ### Changed
 
+- Verify the module on Foundry VTT 14.371. New scene transitions default to activating the scene. Saved choices and world defaults still take precedence.
+- Restrict shared transitions to GMs. Players can run local slides and dismiss them when allowed.
 - Build the example macro compendium from its JSON source when preparing a release.
+
+### Fixed
+
+- Restore editing, saving, media playback and scene activation on Foundry VTT 14 ([#50](https://github.com/p4535992/foundryvtt-scene-transitions/issues/50), [#51](https://github.com/p4535992/foundryvtt-scene-transitions/issues/51)).
+- Isolate each slide's settings, media and timers when moving between scenes or reusing a macro ([#42](https://github.com/p4535992/foundryvtt-scene-transitions/issues/42)).
+- Keep slides visible under the hidden interface rules of Monk's Common Display ([#46](https://github.com/p4535992/foundryvtt-scene-transitions/issues/46)).
 
 ## [14.0.0] - 2026-06-14
 

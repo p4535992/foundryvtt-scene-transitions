@@ -37,7 +37,15 @@ Create a local `foundryconfig.json` using [the example](../foundryconfig.example
 2. Start Foundry normally or use `npm run foundry` with the configured default profile. Enable socketlib and Scene Transitions in a test world.
 3. Use `npm run watch` to rebuild files as you edit. For the Vite proxy, run `npm run hot` and open `http://127.0.0.1:30001`. The default Foundry URL is `http://127.0.0.1:30000`.
 
-Before changing the verified generation, test with a GM and a player. Check creating, saving and playing a transition, activating a scene, playing a journal page and running the [macro example](api.md). Test dismissal as each user. The automated tests use substitutes for Foundry and socketlib.
+### Check playback with two clients
+
+The Node tests use substitutes for Foundry and socketlib. Before changing the verified generation, open a test world as GM and in a second browser session as a player. Click inside both clients to allow audio.
+
+1. Save a transition on scene A with a transparent image, audio, text and zero duration. Reopen it and check the values. Give scene B a video and a different font size.
+2. Play B, dismiss it as GM, then play A. Both clients should load the right scene and show only its media and text. Start another slide during a fade and check that the old timer leaves it open.
+3. Dismiss a slide as a player and check that the GM still sees it. Enable **Hide for GM** on a saved transition, then test **End Scene Transition** from its context menu.
+4. Choose an image folder and enter several tips. Compare the selected image and text on both clients. With Share Media enabled, check that its selector receives the fixed media path.
+5. Play the second page of a journal from its header and the first page from the directory. Run the [macro example](api.md) and check that the active scene stays the same.
 
 ## Compendium edits
 

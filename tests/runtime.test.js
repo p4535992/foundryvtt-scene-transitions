@@ -7,6 +7,72 @@ import { extractPack } from "@foundryvtt/foundryvtt-cli";
 import { runBuild } from "../build/build.js";
 import { getModuleDirectory, PROJECT_ROOT, readManifest } from "../build/config.js";
 import { getPackJobs, runPacks } from "../build/packs.js";
+import CONSTANTS from "../src/scripts/constants.js";
+import { SceneTransition } from "../src/scripts/scene-transition.js";
+import { SceneTransitionOptions } from "../src/scripts/scene-transition-options.js";
+
+test("scene settings preserve zero, false and empty media without changing world defaults", () => {
+  const defaults = Object.freeze({ bgImg: "a.webp", audio: "a.wav", activateScene: true, bgOpacity: 0.5 });
+  const options = new SceneTransitionOptions(
+    { bgImg: "", audio: "", activateScene: false, delay: "0", volume: 0, bgOpacity: 0, fadeOut: 0 },
+    defaults,
+  );
+  assert.equal(options.bgImg, "");
+  assert.equal(options.audio, "");
+  assert.equal(options.activateScene, false);
+  assert.deepEqual([options.delay, options.volume, options.bgOpacity, options.fadeOut], [0, 0, 0, 0]);
+  assert.equal(new SceneTransitionOptions({}, defaults).bgImg, "a.webp");
+  assert.equal(CONSTANTS.DEFAULT_SETTING.bgImg, "");
+});
+
+test("transparent backgrounds and legacy values are normalized without saving runtime fields", () => {
+  const slide = new SceneTransitionOptions({
+    bgColor: "transparent",
+    fontSize: "30px",
+    bgOpacity: 2,
+    volume: -1,
+    sceneID: "previous",
+    fromSocket: true,
+    users: ["player"],
+    action: "end",
+  });
+  assert.equal(slide.transparent, true);
+  assert.equal(slide.fontSize, 30);
+  assert.deepEqual([slide.bgOpacity, slide.volume], [1, 0]);
+  assert.deepEqual(Object.keys(slide), Object.keys(CONSTANTS.DEFAULT_SETTING));
+  assert.equal(new SceneTransitionOptions().transparent, false);
+});
+
+test("a paused animation cannot keep a dismissed slide open or remove its replacement", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  globalThis.game = { settings: { get: () => ({}) } };
+  t.after(() => {
+    SceneTransition.activeTransition = null;
+    delete globalThis.game;
+  });
+  const slide = new SceneTransition({ fadeOut: 150 });
+  const remove = t.mock.fn();
+  const animation = { cancel: t.mock.fn(), finished: new Promise(() => {}) };
+  slide.element = { animate: () => animation, remove, querySelector: () => null };
+  SceneTransition.activeTransition = slide;
+  slide.destroy();
+  t.mock.timers.tick(149);
+  assert.equal(remove.mock.callCount(), 0);
+  t.mock.timers.tick(1);
+  assert.equal(remove.mock.callCount(), 1);
+  assert.equal(SceneTransition.activeTransition, null);
+
+  const next = new SceneTransition({ fadeOut: 5000 });
+  next.element = { animate: () => animation, remove, querySelector: () => null };
+  SceneTransition.activeTransition = next;
+  next.destroy();
+  next.destroy(true);
+  const replacement = new SceneTransition({});
+  SceneTransition.activeTransition = replacement;
+  t.mock.timers.tick(5000);
+  assert.equal(remove.mock.callCount(), 2);
+  assert.equal(SceneTransition.activeTransition, replacement);
+});
 
 async function temporaryOutput(t) {
   const parent = path.join(PROJECT_ROOT, ".test-tmp");
@@ -30,11 +96,22 @@ test("the built module registers its API and routes macros through socketlib", a
     executeForEveryone: t.mock.fn(),
     executeForOthers: t.mock.fn(),
   };
+  const browse = t.mock.fn(async () => ({ files: ["ignore.txt", "chosen.WEBP?version=1"] }));
   const globals = {
-    FormApplication: class {},
+    foundry: {
+      applications: {
+        api: { ApplicationV2: class {}, HandlebarsApplicationMixin: (base) => base },
+        apps: { FilePicker: { implementation: { browse } } },
+      },
+      utils: { escapeHTML: (s) => s.replaceAll("<", "&lt;") },
+    },
+    ui: { notifications: { warn: t.mock.fn() } },
     Hooks: { once: (name, handler) => hooks.set(name, handler), on: () => {} },
     game: {
-      user: { id: "gm" },
+      user: { id: "gm", isGM: true },
+      users: new Map([["player", { id: "player", isGM: false }]]),
+      release: { generation: 14 },
+      i18n: { localize: (key) => key, format: (key) => key },
       modules: new Map([[id, entry]]),
       settings: { register: () => {}, registerMenu: () => {}, get: () => false },
     },
@@ -66,6 +143,79 @@ test("the built module registers its API and routes macros through socketlib", a
   assert.deepEqual(socket.executeForUsers.mock.calls[1].arguments[1], ["player"]);
   await entry.api.macro({ action: "end" }, false);
   assert.equal(socket.executeForOthers.mock.calls[0].arguments[1].action, "end");
+  const options = Object.freeze({
+    users: Object.freeze(["player"]),
+    content: ["North", "South"],
+    bgImg: ["a.webp", "b.webp"],
+  });
+  await entry.api.macro(options, true);
+  await entry.api.macro(options, true);
+  assert.equal(socket.executeForUsers.mock.callCount(), 4);
+  for (const call of socket.executeForUsers.mock.calls.slice(-2)) {
+    const [, recipients, message] = call.arguments;
+    assert.deepEqual(recipients, ["player", "gm"]);
+    assert.ok(options.content.includes(message.content));
+    assert.ok(options.bgImg.includes(message.bgImg));
+  }
+  await entry.api.end();
+  assert.equal(socket.executeForEveryone.mock.calls.at(-1).arguments[1].action, "end");
+
+  await t.test("the sender makes one shared choice and falls back to the fixed background", async () => {
+    const slide = Object.freeze({ randomText: "  \n  <North>\r\n ", bgFolder: "worlds/demo", bgImg: "fallback.png" });
+    await entry.api.macro(slide, true);
+    assert.deepEqual(browse.mock.calls[0].arguments, ["data", "worlds/demo"]);
+    assert.deepEqual(socket.executeForEveryone.mock.calls.at(-1).arguments[1], {
+      content: "&lt;North>",
+      bgImg: "chosen.WEBP?version=1",
+      fromSocket: true,
+    });
+    browse.mock.mockImplementationOnce(async () => ({ files: ["invalid.mp3"] }));
+    await entry.api.macro(slide, true);
+    assert.equal(socket.executeForEveryone.mock.calls.at(-1).arguments[1].bgImg, "fallback.png");
+    assert.equal(globals.ui.notifications.warn.mock.callCount(), 1);
+  });
+
+  await t.test("a slow folder result cannot overwrite a more recent slide", async () => {
+    const folder = Promise.withResolvers();
+    browse.mock.mockImplementationOnce(() => folder.promise);
+    const first = entry.api.macro({ bgFolder: "old" }, true);
+    await entry.api.macro({ content: "Latest" }, true);
+    folder.resolve({ files: ["old.webp"] });
+    await first;
+    assert.equal(socket.executeForEveryone.mock.calls.at(-1).arguments[1].content, "Latest");
+  });
+
+  await t.test("only the latest scene activates even if the GM hides or skips playback", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const sceneA = { id: "A", activate: t.mock.fn(async () => {}) };
+    const sceneB = { id: "B", activate: t.mock.fn(async () => {}) };
+    globals.game.scenes = new Map([
+      ["A", sceneA],
+      ["B", sceneB],
+    ]);
+    globals.game.scenes.preload = t.mock.fn(async () => {});
+    await entry.api.macro({ sceneID: "A", activateScene: true, fadeIn: 800 }, true);
+    await entry.api.macro({ sceneID: "B", activateScene: true, fadeIn: 200, gmHide: true }, true);
+    await entry.api.end();
+    t.mock.timers.tick(1000);
+    assert.equal(sceneA.activate.mock.callCount(), 0);
+    assert.equal(sceneB.activate.mock.callCount(), 1);
+    assert.deepEqual(globals.game.scenes.preload.mock.calls[1].arguments, ["B", { broadcast: true }]);
+    await entry.api.macro({ sceneID: "A", activateScene: false }, true);
+    t.mock.timers.tick(1000);
+    assert.equal(sceneA.activate.mock.callCount(), 0);
+  });
+
+  await t.test("players cannot send shared HTML or request scene activation", async () => {
+    const before = socket.executeForOthers.mock.callCount();
+    const readSettings = t.mock.method(globals.game.settings, "get");
+    await handlers.get("executeAction").call({ socketdata: { userId: "player" } }, { content: "Ignored" });
+    assert.equal(readSettings.mock.callCount(), 0);
+    globals.game.user = globals.game.users.get("player");
+    await entry.api.macro({ sceneID: "A", activateScene: true, content: "Ignored" });
+    assert.equal(socket.executeForOthers.mock.callCount(), before);
+    assert.equal(globals.game.scenes.preload.mock.callCount(), 2);
+  });
 });
 
 test("the example macro survives a real Foundry CLI pack and unpack", async (t) => {

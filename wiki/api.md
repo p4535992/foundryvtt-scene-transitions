@@ -1,6 +1,6 @@
 # Scene Transitions API
 
-After Foundry finishes loading the world, call `game.modules.get("scene-transitions").api.macro(options, showMe)`. The first argument supplies the transition settings. Pass a new object for each call because the module marks dispatched requests and can update the recipient list.
+After Foundry finishes loading the world, call `game.modules.get("scene-transitions").api.macro(options, showMe)`. You can reuse the same options object and recipient list. Only a GM can broadcast a slide or activate a scene. Players can pass `true` as the second argument to display a local slide.
 
 ```js
 await game.modules.get("scene-transitions").api.macro(
@@ -15,6 +15,7 @@ await game.modules.get("scene-transitions").api.macro(
         bgMuted: true,
         bgSize: "cover",
         bgColor: "#333333",
+        transparent: false,
         bgOpacity: 0.7,
         fadeIn: 400,
         delay: 5000,
@@ -36,11 +37,32 @@ await game.modules.get("scene-transitions").api.macro(
 ## Playback
 
 - For a slide, leave `sceneID` and `activateScene` false. To switch scenes, supply the destination scene ID and set `activateScene` to true.
-- Use milliseconds for the fade times and delay. For video backgrounds, playback uses the video duration. Use pixels for `fontSize` and values between 0 and 1 for opacity and volume.
+- Use milliseconds for the fade times and delay. Set `delay: 0` to keep the slide open until dismissed. With a positive delay, a video uses its own duration once its metadata loads. Use pixels for `fontSize` and values between 0 and 1 for opacity and volume.
+- To show a PNG over the map, set `transparent: true` and `bgOpacity: 1`. The shortcut `bgColor: "transparent"` also works.
 - Set `bgImg` to an image or video path and `audio` to a separate sound path if needed. Mute the video with `bgMuted` to avoid hearing both tracks.
 - `users` accepts Foundry user IDs. An empty list targets everyone. The second argument controls whether to include the caller. `gmHide` also hides the slide on GM clients.
 - `showUI` keeps the Foundry interface accessible. `allowPlayersToEnd` lets players dismiss their own slide. With `gmEndAll`, closing the slide as GM ends it for everyone.
 
-Leave `fromSocket` unset. The module uses it to distinguish incoming messages from new requests. A resolved macro call means the request was dispatched. It does not indicate that playback has finished.
+Leave `fromSocket` unset. A resolved macro call indicates that the module dispatched the request. Playback continues until the timer expires or someone dismisses it.
+
+## Random tips and backgrounds
+
+Pass arrays of formatted strings and image paths to pick one of each for all viewers. Alternatively, `randomText` accepts newline-separated plain text and `bgFolder` accepts a folder relative to User Data. Nonempty lines take priority over `content`. If the folder has no usable images, playback falls back to `bgImg`.
+
+```js
+const api = game.modules.get("scene-transitions").api;
+await api.macro(
+    {
+        content: ["<p>The gate closes at sunset.</p>", "<p>The ferry runs at dawn.</p>"],
+        bgImg: ["icons/svg/anchor.svg", "icons/svg/book.svg"],
+        delay: 0,
+    },
+    true,
+);
+```
+
+## End playback
+
+In a separate macro, call `await game.modules.get("scene-transitions").api.end()`. A GM ends playback for everyone, even with `gmHide` enabled. A player dismisses their own slide if allowed. For a particular audience, the GM can call `await game.modules.get("scene-transitions").api.macro({ action: "end", users: ["playerId"] }, false)`.
 
 The **Scene Transitions Macros** compendium includes a working example called **Scene Transaction Example**.

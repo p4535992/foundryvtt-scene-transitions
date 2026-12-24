@@ -1,575 +1,150 @@
 import CONSTANTS from "./constants.js";
-import Logger from "./logger.js";
-import { SceneTransitionOptions } from "./scene-transition-options.js";
-import EditTransitionForm from "./forms/edit-transition-form.js";
-import { registerSocket, sceneTransitionsSocket } from "./socket.js";
-import { Utils } from "./utils.js";
+import { SceneTransitionOptions, worldDefaults } from "./scene-transition-options.js";
 
-/** Build the scene and journal menus and render the transition overlay. */
+/** Apply the same media layout to the editor preview and the full-screen slide. */
+export function styleSlide(element, options, preview = false) {
+  element.style.backgroundColor = options.transparent ? "transparent" : options.bgColor;
+  const content = element.querySelector(".scene-transitions-content");
+  content.style.color = options.fontColor;
+  content.style.fontSize = options.fontSize + "px";
+  const background = element.querySelector(".scene-transitions-bg");
+  background.style.opacity = options.bgOpacity;
+  background.style.backgroundPosition = options.bgPos;
+  background.style.backgroundSize = options.bgSize;
+  const videoSource = /\.(mp4|webm|m4v|ogv)(?:[?#]|$)/i.test(options.bgImg);
+  const oldVideo = background.querySelector("video");
+  background.style.backgroundImage =
+    !videoSource && options.bgImg ? "url(" + JSON.stringify(options.bgImg) + ")" : "none";
+  if (!videoSource) {
+    oldVideo?.remove();
+    return;
+  }
+  const video = oldVideo ?? document.createElement("video");
+  video.playsInline = true;
+  video.autoplay = preview;
+  video.loop = options.bgLoop;
+  video.muted = preview || options.bgMuted;
+  video.volume = options.volume;
+  video.style.objectFit = options.bgSize === "contain" ? "contain" : "cover";
+  video.style.objectPosition = options.bgPos;
+  if (video.getAttribute("src") !== options.bgImg) video.src = options.bgImg;
+  if (!oldVideo) background.append(video);
+  return video;
+}
+
+/** Own a single overlay and all of its asynchronous work. */
 export class SceneTransition {
-  /**
-   *
-   * @param {boolean} preview
-   * @param {object} [options] Transition settings.
-   */
-  constructor(preview, options = {}) {
-    this.preview = preview;
-    this.options = foundry.utils.mergeObject(this.constructor.defaultOptions, options);
-    this.journal = null;
-    this.element = null;
-    this.destroying = false;
-    this.audio = null; //new Sound("");
+  /** @type {SceneTransition | null} */
+  static activeTransition = null;
+  #timer;
+  #audio;
+  #animation;
+  #closing = false;
+
+  constructor(options) {
+    this.options = new SceneTransitionOptions(options, worldDefaults());
   }
 
-  /** Read the world defaults for a new transition. */
-  static get defaultOptions() {
-    const defaultSettings = Utils.getSetting(CONSTANTS.SETTING.DEFAULT_OPTIONS) || {};
-    return new SceneTransitionOptions(defaultSettings);
-  }
-
-  /********************
-   * Button functions for Foundry menus and window headers
-   *******************/
-  /**
-   * Handles the renderSceneConfig Hook
-   *
-   * Injects HTML into the scene config.
-   *
-   * @param {object} sceneConfig - The scene configuration sheet
-   * @param {object} html - The jQuery wrapper for the sheet
-   * @param {object} data - Data associated with the sheet rendering
-   */
-  static async renderSceneConfig(sceneConfig, html, data) {
-    const ambItem = html.find(".item[data-tab=ambience]");
-    const ambTab = html.find(".tab[data-tab=ambience]");
-
-    ambItem.after(`<a class="item" data-tab="scene-transitions">
-		<i class="fas fa-bookmark"></i> ${game.i18n.localize(`${CONSTANTS.MODULE.ID}.scene.config.title`)}</a>`);
-    ambTab.after(await this.getSceneHtml(this.getSceneTemplateData(data)));
-    this.attachEventListeners(html);
-  }
-
-  /**
-   * Render the transition fields for the scene configuration.
-   * @param {object} settings Transition settings for this scene.
-   * @returns {Promise<string>} The rendered form.
-   */
-  static async getSceneHtml(settings) {
-    return await renderTemplate(CONSTANTS.TEMPLATE.EDIT_TRANSITION_FORM, settings);
-  }
-
-  /**
-   * Retrieves the current data for the scene being configured.
-   *
-   * @param {object} hookData Data passed to the scene configuration template.
-   * @returns {object} The saved settings or their defaults.
-   */
-  static getSceneTemplateData(hookData) {
-    let data = getProperty(hookData.data?.flags[CONSTANTS.MODULE.ID], "transition.options");
-
-    if (!data) {
-      const defaultSettings = Utils.getSetting(CONSTANTS.SETTING.DEFAULT_OPTIONS) || {};
-      data = foundry.utils.mergeObject(defaultSettings, CONSTANTS.DEFAULT_SETTING);
-    }
-
-    return data;
-  }
-
-  /** Offer playback for a scene with a saved transition. */
-  static addPlayTransitionBtn() {
-    return {
-      name: game.i18n.localize(`${CONSTANTS.MODULE.ID}.label.playTransition`),
-      icon: '<i class="fas fa-play-circle"></i>',
-      /** Show playback to GMs for configured scenes. */
-      condition: (li) => {
-        const sceneID = $(li).data("sceneId") || $(li).data("entryId") || $(li).data("documentId");
-        const scene = game.scenes?.get(sceneID);
-        const hasTransition = scene && typeof scene.getFlag(CONSTANTS.MODULE.ID, "transition") === "object";
-        if (game.user?.isGM && hasTransition) {
-          return true;
-        } else {
-          return false;
-        }
-      },
-      /** Preload the scene and broadcast its saved options. */
-      callback: (li) => {
-        const sceneID = $(li).data("sceneId") || $(li).data("entryId") || $(li).data("documentId");
-        game.scenes?.preload(sceneID, true);
-        const scene = game.scenes?.get(sceneID);
-        //@ts-ignore
-        let transition = scene.getFlag(CONSTANTS.MODULE.ID, "transition");
-        let options = transition.options;
-        options.sceneID = sceneID;
-        options = {
-          ...options,
-          fromSocket: true,
-        };
-        if (!sceneTransitionsSocket) {
-          registerSocket();
-        }
-        sceneTransitionsSocket.executeForEveryone("executeAction", options);
-      },
-    };
-  }
-
-  /** Offer a new transition for a scene without one. */
-  static addCreateTransitionBtn() {
-    return {
-      name: "Create Transition",
-      icon: '<i class="fas fa-plus-square"></i>',
-      /** Show creation to GMs for unconfigured scenes. */
-      condition: (li) => {
-        const sceneID = $(li).data("sceneId") || $(li).data("entryId") || $(li).data("documentId");
-        const scene = game.scenes?.get(sceneID);
-        const hasNoTransition = scene && !scene.getFlag(CONSTANTS.MODULE.ID, "transition");
-        if (game.user?.isGM && hasNoTransition) {
-          return true;
-        } else {
-          return false;
-        }
-      },
-      /** Open the editor with a new preview. */
-      callback: (li) => {
-        let sceneID = $(li).data("sceneId") || $(li).data("entryId") || $(li).data("documentId");
-        let options = {
-          sceneID: sceneID,
-        };
-        let activeTransition = new SceneTransition(true, options, undefined);
-        activeTransition.render();
-        new EditTransitionForm(activeTransition, undefined).render(true);
-      },
-    };
-  }
-
-  /** Offer editing for a scene with saved options. */
-  static addEditTransitionBtn() {
-    return {
-      name: "Edit Transition",
-      icon: '<i class="fas fa-edit"></i>',
-      /** Show editing to GMs for configured scenes. */
-      condition: (li) => {
-        const sceneID = $(li).data("sceneId") || $(li).data("entryId") || $(li).data("documentId");
-        const scene = game.scenes?.get(sceneID);
-        const hasTransition = scene && scene.getFlag(CONSTANTS.MODULE.ID, "transition");
-        if (game.user?.isGM && hasTransition) {
-          return true;
-        } else {
-          return false;
-        }
-      },
-      /** Preview the saved options in the editor. */
-      callback: (li) => {
-        let scene = game.scenes?.get($(li).data("sceneId") || $(li).data("entryId") || $(li).data("documentId"));
-        let transition = scene.getFlag(CONSTANTS.MODULE.ID, "transition");
-        let activeTransition = new SceneTransition(true, transition.options, undefined);
-        activeTransition.render();
-        new EditTransitionForm(activeTransition, undefined).render(true);
-      },
-    };
-  }
-
-  /** Offer removal of the scene's transition flag. */
-  static addDeleteTransitionBtn() {
-    return {
-      name: game.i18n.localize(`${CONSTANTS.MODULE.ID}.label.deleteTransition`),
-      icon: '<i class="fas fa-trash-alt"></i>',
-      /** Show deletion to GMs for configured scenes. */
-      condition: (li) => {
-        const sceneID = $(li).data("sceneId") || $(li).data("entryId") || $(li).data("documentId");
-        const scene = game.scenes?.get(sceneID);
-        const hasTransition = scene && scene.getFlag(CONSTANTS.MODULE.ID, "transition");
-        if (game.user?.isGM && hasTransition) {
-          return true;
-        } else {
-          return false;
-        }
-      },
-      /** Remove the saved flag from the scene. */
-      callback: (li) => {
-        let scene = game.scenes?.get($(li).data("sceneId") || $(li).data("entryId") || $(li).data("documentId"));
-        scene.unsetFlag(CONSTANTS.MODULE.ID, "transition");
-      },
-    };
-  }
-
-  /** Offer playback from a journal entry, prompting when it has multiple pages. */
-  static addPlayTransitionBtnJE() {
-    return {
-      name: game.i18n.localize(`${CONSTANTS.MODULE.ID}.label.playTransitionFromJournal`),
-      icon: '<i class="fas fa-play-circle"></i>',
-      /** Restrict journal playback to GMs. */
-      condition: () => {
-        if (game.user?.isGM) {
-          return true;
-        } else {
-          return false;
-        }
-      },
-      /** Use the only page or let the GM choose one. */
-      callback: (li) => {
-        let journalID = $(li).data("entryId") || $(li).data("documentId");
-        let journal = game.journal?.get(journalID);
-        if (!journal) {
-          Logger.warn(`No journal is found`);
-          return;
-        }
-
-        const pages = journal.pages.contents;
-        if (!pages || pages.length === 0) {
-          Logger.warn(`No pages found in journal`);
-          return;
-        }
-
-        // If there's only one page, use it directly
-        if (pages.length === 1) {
-          SceneTransition.playTransitionFromPage(pages[0]);
-          return;
-        }
-
-        // If there are multiple pages, show a selection dialog
-        SceneTransition.showPageSelectionDialog(journal, pages);
-      },
-    };
-  }
-
-  /** Offer playback from a specific journal page. */
-  static addPlayTransitionBtnJEPage() {
-    return {
-      name: game.i18n.localize(`${CONSTANTS.MODULE.ID}.label.playTransitionFromJournal`),
-      icon: '<i class="fas fa-play-circle"></i>',
-      /** Restrict page playback to GMs. */
-      condition: () => {
-        if (game.user?.isGM) {
-          return true;
-        } else {
-          return false;
-        }
-      },
-      /** Find the selected page and play it. */
-      callback: (li) => {
-        // For individual journal pages, we need to get the page directly
-        let pageID = $(li).data("entryId") || $(li).data("documentId") || $(li).data("pageId");
-        let page = null;
-
-        // Try to find the page in all journals
-        for (let journal of game.journal) {
-          page = journal.pages.get(pageID);
-          if (page) break;
-        }
-
-        if (!page) {
-          Logger.warn(`No journal page found with ID: ${pageID}`);
-          return;
-        }
-
-        SceneTransition.playTransitionFromPage(page);
-      },
-    };
-  }
-
-  /**
-   * Show a dialog to select which page to use for the transition
-   * @param {{name: string}} journal The journal entry
-   * @param {object[]} pages The available journal pages
-   */
-  static async showPageSelectionDialog(journal, pages) {
-    const pageOptions = pages
-      .map((page) => {
-        const typeIcon =
-          {
-            text: "fas fa-file-text",
-            image: "fas fa-image",
-            video: "fas fa-video",
-          }[page.type] || "fas fa-file";
-
-        return `<option value="${page.id}">
-                <i class="${typeIcon}"></i> ${page.name} (${page.type})
-            </option>`;
-      })
-      .join("");
-
-    const content = `
-            <form>
-                <div class="form-group">
-                    <label>Select a page to use for the transition:</label>
-                    <select name="pageId" style="width: 100%;">
-                        ${pageOptions}
-                    </select>
-                </div>
-            </form>
-        `;
-
-    const selectedPageId = await Dialog.prompt({
-      title: `Select Page from "${journal.name}"`,
-      content: content,
-      callback: (html) => {
-        return html.find('[name="pageId"]').val();
-      },
-      rejectClose: false,
-    });
-
-    if (selectedPageId) {
-      const selectedPage = pages.find((p) => p.id === selectedPageId);
-      if (selectedPage) {
-        SceneTransition.playTransitionFromPage(selectedPage);
-      }
-    }
-  }
-
-  /**
-   * Play a transition from a specific journal page
-   * @param {object} page The journal page
-   */
-  static playTransitionFromPage(page) {
-    let content = null;
-    let bgImg;
-    let bgLoop = null;
-
-    switch (page.type) {
-      case "image":
-        bgImg = page.src;
-        break;
-      case "text":
-        content = Utils.getTextFromPage(page);
-        bgImg = Utils.getFirstImageFromPage(page);
-        break;
-      case "video":
-        bgImg = page.src;
-        bgLoop = page.video.loop;
-        break;
-      default:
-        Logger.warn(`Unsupported page type: ${page.type}`);
-        return;
-    }
-
-    const options = new SceneTransitionOptions({ content, bgImg, bgLoop });
-    sceneTransitionsSocket.executeForEveryone("executeAction", options);
-  }
-
-  /**
-   * Render the transition
-   */
-  async render() {
-    SceneTransition.activeTransition = this;
-
-    if (this.options.gmHide && game.user?.isGM) {
-      Logger.info(`Option 'gmHide' is true and you are a GM so you don't see the transition`);
+  /** Replace the previous slide, including one still waiting for its template. */
+  static async play(input, endAll) {
+    const previous = SceneTransition.activeTransition;
+    const slide = new SceneTransition(input);
+    SceneTransition.activeTransition = slide;
+    previous?.destroy(true);
+    if (game.user.isGM && slide.options.gmHide) {
+      SceneTransition.activeTransition = null;
       return;
     }
-
-    await this.#buildOptions();
-    await this.#buildTransition();
-  }
-
-  /**
-   * Build options
-   */
-  async #buildOptions() {
-    this.options.showCloseButton = game.user?.isGM || this.options.allowPlayersToEnd;
-    this.options.isVideo = Utils.isVideo(this.options.bgImg);
-    this.options.zIndex = game.user?.isGM || this.options.showUI ? 1 : 5000;
-
-    if (this.options.isVideo) {
-      this.options.sourceType = Utils.getVideoType(this.options.bgImg);
-      this.options.delay = await Utils.getVideoDuration(this.options.bgImg);
+    try {
+      await slide.#render(endAll);
+    } catch (error) {
+      slide.destroy(true);
+      throw error;
     }
   }
 
-  /**
-   * Build transition
-   */
-  async #buildTransition() {
-    // Destroy existing scene transition
-    if (this.element) {
-      this.destroy(true);
-    }
-
-    // Build new scene transition
-    const template = await renderTemplate(CONSTANTS.TEMPLATE.SCENE_TRANSITION, this.options);
-    document.body.insertAdjacentHTML("beforeend", template);
-
-    this.element = document.body.querySelector("#scene-transitions");
-
-    this.#addCloseEvent();
-
-    if (this.options.audio) {
-      this.playAudio();
-    }
-
-    this.#executeFadeIn();
-  }
-
-  /**
-   * Add on click event listener to the Close button
-   */
-  #addCloseEvent() {
-    const closeButton = this.element.querySelector("#scene-transitions-close-button");
-
-    if (!closeButton) return;
-
-    const onClick = () => {
-      if (game.user.isGM && this.options.gmEndAll) {
-        let options = new SceneTransitionOptions({ action: "end" });
-        options.fromSocket = true;
-
-        if (!sceneTransitionsSocket) {
-          registerSocket();
-        }
-
-        sceneTransitionsSocket.executeForEveryone("executeAction", options);
-      }
-
-      this.destroy();
-    };
-
-    $(closeButton).on("click", onClick);
-  }
-
-  /**
-   * Play the audio
-   * @private
-   */
-  playAudio(src = this.options.audio, volume = this.options.volume, loop = this.options.audioLoop) {
-    if (game.audio.locked) {
-      Logger.info("Audio playback locked, cannot play " + this.options.audio);
-    } else {
-      let thisTransition = this;
-
-      if (this.audio?.playing) {
-        this.audio.stop();
-      }
-
-      this.audio = null;
-
-      foundry.audio.AudioHelper.play(
-        {
-          src,
-          volume,
-          loop: String(loop) === "true" ? true : false,
-        },
-        false,
-      ).then(function (audio) {
-        audio.on("stop", () => {});
-        audio.on("end", () => {});
-        thisTransition.audio = audio; // a ref for fading later
+  async #render(endAll) {
+    const options = this.options;
+    const html = await foundry.applications.handlebars.renderTemplate(CONSTANTS.TEMPLATE.SCENE_TRANSITION, {
+      content: options.content,
+      showCloseButton: game.user.isGM || options.allowPlayersToEnd,
+    });
+    if (this.#closing || SceneTransition.activeTransition !== this) return;
+    const template = document.createElement("template");
+    template.innerHTML = html.trim();
+    const element = (this.element = template.content.firstElementChild);
+    const video = styleSlide(element, options);
+    element.style.zIndex = game.user.isGM || options.showUI ? "1" : "5000";
+    // Monk's Common Display hides direct children of body with display:none !important.
+    // Keep only this overlay visible, including when hide-ui toggles mid-transition.
+    element.style.setProperty("display", "grid", "important");
+    element.querySelector('[data-action="close"]')?.addEventListener("click", () => {
+      if (game.user.isGM && options.gmEndAll) void endAll();
+      else void this.destroy();
+    });
+    document.body.append(element);
+    if (options.fadeIn) this.#animation = element.animate({ opacity: [0, 1] }, options.fadeIn);
+    this.#schedule(options.delay);
+    if (video) {
+      const useDuration = () => {
+        if (!this.#closing && options.delay && Number.isFinite(video.duration)) this.#schedule(video.duration * 1000);
+      };
+      if (video.readyState >= 1) useDuration();
+      else video.addEventListener("loadedmetadata", useDuration, { once: true });
+      video.play().catch((error) => {
+        if (!this.#closing) console.warn("Scene Transitions | Video playback failed", error);
       });
     }
+    if (options.audio) void this.#playAudio();
   }
 
-  /**
-   * Execute the fade in of the main element
-   * @private
-   */
-  #executeFadeIn() {
-    const contentElement = this.element.querySelector(".scene-transitions-content");
-
-    const activateScene = () => {
-      if (!this.options.preview) {
-        const scene = game.scenes?.get(this.options.sceneID);
-
-        if (game.user?.isGM && !scene) {
-          Logger.info(`The scene has not been activated as scene [${this.options.sceneID}] was not found`);
-          return;
-        }
-
-        // Only activate scene if the activateScene option is enabled
-        if (this.options.activateScene) {
-          if (game.user?.isGM) {
-            scene.activate();
-          } else {
-            scene.view();
-          }
-        }
-      }
-    };
-
-    $(contentElement).fadeIn();
-
-    this.setDelay();
-
-    $(this.element).fadeIn(this.options.fadeIn, activateScene);
+  #schedule(delay) {
+    clearTimeout(this.#timer);
+    if (delay > 0) this.#timer = setTimeout(() => this.destroy(), delay);
   }
 
-  /**
-   * Set delay before fading out the transition
-   */
-  setDelay() {
-    if (!this.options.delay) return;
-
-    this.timeout = setTimeout(
-      function () {
-        this.destroy();
-      }.bind(this),
-      this.options.delay,
-    );
-  }
-
-  /**
-   * Destroy the transition
-   */
-  async destroy(instant = false) {
-    if (this.destroying === true) return;
-    this.destroying = true;
-    let time = instant ? 0 : this.options.fadeOut;
-    clearTimeout(this.timeout);
-
-    if (this.audio?.playing) {
-      this.fadeAudio(this.audio, time);
+  async #playAudio() {
+    const { audio: src, volume, audioLoop: loop } = this.options;
+    try {
+      const sound = await foundry.audio.AudioHelper.play({ src, volume, loop, autoplay: true }, false);
+      if (this.#closing) await sound?.stop();
+      else this.#audio = sound;
+    } catch (error) {
+      console.warn("Scene Transitions | Audio playback failed", error);
     }
-
-    return $(this.element)
-      ?.fadeOut(time, () => {
-        this.element.remove();
-        this.element = null;
-      })
-      .promise();
   }
 
-  /** Merge changes from the editor into the current options. */
-  updateData(newData) {
-    this.options = foundry.utils.mergeObject(this.options, newData);
-    return this;
-  }
-
-  /** Read the first available text from the linked journal. */
-  getJournalText() {
-    //@ts-ignore
-    return Utils.retrieveFirstTextFromJournalId(this.journal?.id, undefined, false);
-  }
-
-  /** Read the first available image path from the linked journal. */
-  getJournalImg() {
-    //@ts-ignore
-    return Utils.retrieveFirstImageFromJournalId(this.journal?.id, undefined, false);
-  }
-
-  /**
-   * Fade audio
-   * @param {*} audio The audio
-   * @param {*} time  The fade duration
-   * @returns
-   */
-  fadeAudio(audio, time) {
-    if (!audio?.playing) {
+  /** Stop timers and media before detaching this slide. A replacement cancels an ongoing fade. */
+  destroy(instant = false) {
+    if (this.#closing && !instant) return;
+    this.#closing = true;
+    clearTimeout(this.#timer);
+    this.#animation?.cancel();
+    const fade = instant ? 0 : this.options.fadeOut;
+    if (this.#audio) {
+      Promise.resolve(this.#audio.stop({ fade })).catch((error) =>
+        console.warn("Scene Transitions | Audio stop failed", error),
+      );
+      this.#audio = null;
+    }
+    if (fade && this.element) {
+      this.#animation = this.element.animate({ opacity: [1, 0] }, { duration: fade, fill: "forwards" });
+      // Foundry or the browser may pause animation frames on an idle display.
+      this.#timer = setTimeout(() => this.#detach(), fade);
       return;
     }
-    if (Number(time) === 0) {
-      audio.stop();
-      return;
+    this.#detach();
+  }
+
+  #detach() {
+    const video = this.element?.querySelector("video");
+    if (video) {
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
     }
-    let volume = audio.gain.value;
-    let targetVolume = 0.000001;
-    let speed = (volume / time) * 50;
-    audio.gain.value = volume;
-    let fade = function () {
-      volume -= speed;
-      audio.gain.value = volume.toFixed(6);
-      if (volume.toFixed(6) <= targetVolume) {
-        audio.stop();
-        clearInterval(audioFadeTimer);
-      }
-    };
-    let audioFadeTimer = setInterval(fade, 50);
-    fade();
+    this.element?.remove();
+    this.element = null;
+    if (SceneTransition.activeTransition === this) SceneTransition.activeTransition = null;
   }
 }

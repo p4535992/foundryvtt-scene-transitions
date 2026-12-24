@@ -99,7 +99,7 @@
       },
       "delay": {
         "label": "Duration",
-        "note": "How long the transition will stay on-screen",
+        "note": "Use 0 to keep the slide open until dismissed. Otherwise a video uses its own duration.",
         "unit": "Milliseconds"
       },
       "fadeOut": {
@@ -123,18 +123,37 @@
       "showUI": {
         "label": "Allow Players to Use Foundry UI",
         "note": "Allow players to use the Foundry UI while the transition is playing"
+      },
+      "transparent": {
+        "label": "Show the scene behind the image"
+      },
+      "randomText": {
+        "label": "Random text",
+        "note": "Enter one line per choice. Leave blank to use the formatted content."
+      },
+      "bgFolder": {
+        "label": "Random image folder",
+        "note": "Choose a folder in User Data. One image is selected for everyone. Leave blank for a fixed background."
       }
     },
     "label": {
       "editTransition": "Edit Transition",
       "deleteTransition": "Delete Transition",
       "playTransition": "Play Transition",
-      "playTransitionFromJournal": "Play Transition From Journal"
+      "playTransitionFromJournal": "Play Transition From Journal",
+      "createTransition": "Create Transition"
     },
     "scene": {
       "config": {
         "title": "Scene Transitions"
       }
-    }
+    },
+    "noImages": "No supported images in this folder.",
+    "folderError": "Cannot choose a random background. {reason} Using the configured background instead.",
+    "noMedia": "Choose an image or video first.",
+    "share": "Open in Share Media",
+    "socketUnavailable": "Enable socketlib before playing a transition.",
+    "choosePage": "Select a journal page",
+    "noPage": "No supported journal pages found."
   }
 }

@@ -10,7 +10,6 @@ const CONSTANTS = {
     PATH: `${MODULE_PATH}/`,
   },
   DEFAULT_SETTING: {
-    sceneID: "",
     gmHide: false,
     fontColor: "#777777",
     fontSize: 28,
@@ -29,11 +28,12 @@ const CONSTANTS = {
     allowPlayersToEnd: true,
     gmEndAll: true,
     showUI: false,
-    activateScene: false,
+    activateScene: true,
     content: "",
     audio: "",
-    fromSocket: false,
-    users: [],
+    transparent: false,
+    bgFolder: "",
+    randomText: "",
   },
   SETTING: {
     DEBUG: "debug",
@@ -46,7 +46,6 @@ const CONSTANTS = {
     },
     DEFAULT_OPTIONS: "default-options",
     SHOW_JOURNAL_HEADER: "show-journal-header-transition",
-    RESET: "resetAllSettings",
   },
   TEMPLATE: {
     EDIT_TRANSITION_FORM: `${MODULE_PATH}/templates/edit-transition-form.hbs`,

@@ -1,92 +1,79 @@
-import Logger from "./logger.js";
 import { SceneTransition } from "./scene-transition.js";
+import { resolveChoices, worldDefaults } from "./scene-transition-options.js";
 import { sceneTransitionsSocket } from "./socket.js";
 
-/** Receive a transition from socketlib and mark it as local playback. */
-async function executeActionArr(...inAttributes) {
-  if (!Array.isArray(inAttributes)) {
-    throw Logger.error("executeActionArr | inAttributes must be of type array");
-  }
-  let [options] = inAttributes;
-  options = {
-    ...options,
-    fromSocket: true,
-  };
-  this.executeAction(options);
-}
+let activationTimer;
+let request = 0;
 
 /**
- * Execute action
- * @param {object} options
- * @returns
+ * Display a slide on this client or dismiss its current slide.
+ * @param {object} options Resolved socket payload.
  */
 async function executeAction(options) {
-  if (options?.action === "end") {
-    await SceneTransition?.activeTransition?.destroy();
-    return;
-  } else {
-    await SceneTransition?.activeTransition?.destroy(true);
+  if (options.action === "end") {
+    return SceneTransition.activeTransition?.destroy();
   }
-
-  const sceneTransition = new SceneTransition(false, options, undefined);
-  sceneTransition.render();
-}
-
-/** Receive a macro request without broadcasting it again. */
-async function macroArr(...inAttributes) {
-  if (!Array.isArray(inAttributes)) {
-    throw Logger.error("macroArr | inAttributes must be of type array");
-  }
-  let [options, showMe] = inAttributes;
-  options = {
-    ...options,
-    fromSocket: true,
-  };
-
-  macro(options, showMe);
+  clearTimeout(activationTimer);
+  await SceneTransition.play(options, end);
 }
 
 /**
- * Show a transition to the selected users.
- * @param {Partial<Omit<typeof import("./constants.js").default.DEFAULT_SETTING, "sceneID" | "users">> & {sceneID?: string | false, users?: string[], action?: "end"}} options Transition settings and optional user IDs.
- * @param {boolean} [showMe] Include the user who triggered the macro.
+ * Dispatch a transition. The caller retains ownership of its options and recipient array.
+ * @param {Partial<Omit<typeof import("./constants.js").default.DEFAULT_SETTING, "content"|"bgImg">> & {content?:string|string[], bgImg?:string|string[], sceneID?:string|false, users?:string[], fromSocket?:boolean, action?:"end"}} input Transition settings.
+ * @param {boolean} [showMe] Also include the requesting client.
  */
-async function macro(options, showMe) {
-  if (options.fromSocket) {
-    executeAction(options);
+async function macro(input, showMe = false) {
+  if (input.fromSocket) return executeAction(input);
+  if (!game.user.isGM) {
+    if (showMe) return executeAction(await resolveChoices(input));
     return;
   }
+  if (!sceneTransitionsSocket) throw new Error(game.i18n.localize("scene-transitions.socketUnavailable"));
+  const current = ++request;
+  // Skipping an overlay does not cancel its destination. A replacement slide does.
+  if (input.action !== "end") clearTimeout(activationTimer);
+  const options = { ...(await resolveChoices(input)), fromSocket: true };
+  if (current !== request) return;
 
-  options.fromSocket = true;
+  // Only the initiating GM activates a scene, even when their own overlay is hidden.
+  const scene =
+    options.action !== "end" && options.sceneID && options.activateScene && game.scenes.get(options.sceneID);
+  if (scene) {
+    const preload = game.release.generation >= 14 ? { broadcast: true } : true;
+    game.scenes.preload(scene.id, preload).catch((error) => console.warn("Scene Transitions | Preload failed", error));
+  }
+  if (input.users?.length) {
+    const recipients = new Set(input.users);
+    if (showMe) recipients.add(game.user.id);
+    else recipients.delete(game.user.id);
+    options.users = [...recipients];
+    await sceneTransitionsSocket.executeForUsers("executeAction", [...recipients], options);
+  } else if (showMe) await sceneTransitionsSocket.executeForEveryone("executeAction", options);
+  else await sceneTransitionsSocket.executeForOthers("executeAction", options);
 
-  const userId = game.user.id;
-  const users = options?.users;
-
-  if (users?.length) {
-    if (showMe && !users.includes(userId)) {
-      users.push(userId);
-    } else if (!showMe) {
-      options.users = users.filter((name) => name !== userId);
-    }
-    sceneTransitionsSocket.executeForUsers("executeAction", options.users, options);
-  } else {
-    if (showMe) {
-      sceneTransitionsSocket.executeForEveryone("executeAction", options);
-    } else {
-      sceneTransitionsSocket.executeForOthers("executeAction", options);
-    }
+  if (scene && current === request) {
+    activationTimer = setTimeout(
+      () => scene.activate().catch((error) => ui.notifications.error(error.message)),
+      options.fadeIn ?? worldDefaults().fadeIn,
+    );
   }
 }
 
-const API = {
-  /** Handle an incoming socket action. */
-  executeActionArr,
-  /** Start or stop playback locally. */
-  executeAction,
-  /** Handle a macro received through socketlib. */
-  macroArr,
-  /** Request playback for the selected users. */
-  macro,
-};
+/** End playback for everyone as GM or dismiss the caller's own slide as a player. */
+async function end() {
+  if (game.user.isGM) return macro({ action: "end" }, true);
+  if (SceneTransition.activeTransition?.options.allowPlayersToEnd) return executeAction({ action: "end" });
+}
 
-export default API;
+export default {
+  /** Play a transition for a group of users. */
+  macro,
+  /** End a long transition without waiting for the timer. */
+  end,
+  /** Play a received transition on this client. */
+  executeAction,
+  /** Accept the original socket handler's positional argument. */
+  executeActionArr: executeAction,
+  /** Accept the original macro receiver's positional argument. */
+  macroArr: executeAction,
+};

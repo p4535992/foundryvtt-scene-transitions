@@ -1,19 +1,27 @@
-import API from "./api.js";
-import CONSTANTS from "./constants.js";
-import Logger from "./logger.js";
+import { MODULE_ID } from "./constants.js";
 
 export let sceneTransitionsSocket;
 
-/** Register the transition and macro handlers once with socketlib. */
-export function registerSocket() {
-  Logger.debug("Registered socket");
-  if (sceneTransitionsSocket) {
-    return sceneTransitionsSocket;
+/** Register both legacy handler names and accept shared slides only from a GM. */
+export function registerSocket(receive) {
+  if (sceneTransitionsSocket || !globalThis.socketlib) return;
+  const socket = socketlib.registerModule(MODULE_ID);
+  if (!socket) return;
+  async function handle(options) {
+    const sender = game.users.get(this.socketdata.userId);
+    if (!sender?.isGM && sender?.id !== game.user.id) return;
+    try {
+      if (game.settings.get(MODULE_ID, "debug")) {
+        console.debug("Scene Transitions |", options.action ?? "play", { scene: options.sceneID, sender: sender.id });
+      }
+      await receive(options);
+    } catch (error) {
+      console.error("Scene Transitions | Playback failed", error);
+      ui.notifications.error(error.message);
+    }
   }
-  //@ts-ignore
-  sceneTransitionsSocket = socketlib.registerModule(CONSTANTS.MODULE.ID);
-  sceneTransitionsSocket.register("executeAction", (...args) => API.executeActionArr(...args));
-  sceneTransitionsSocket.register("macro", (...args) => API.macroArr(...args));
-  game.modules.get(CONSTANTS.MODULE.ID).socket = sceneTransitionsSocket;
-  return sceneTransitionsSocket;
+  socket.register("executeAction", handle);
+  socket.register("macro", handle);
+  sceneTransitionsSocket = socket;
+  game.modules.get(MODULE_ID).socket = socket;
 }

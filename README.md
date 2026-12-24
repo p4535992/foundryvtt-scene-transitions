@@ -19,7 +19,7 @@ Scene Transitions lets a GM show players a title card, an image or a video while
 
 ## Installation
 
-The manifest lists **Foundry VTT 13** as the minimum and verified generation. **[socketlib](https://github.com/manuelVo/foundryvtt-socketlib)** is required.
+This branch targets **Foundry VTT 14** and keeps **13** as the minimum generation. **[socketlib](https://github.com/manuelVo/foundryvtt-socketlib)** is required. See the [changelog](CHANGELOG.md) for changes awaiting release.
 
 1. In Foundry Setup, open **Add-on Modules → Install Module**.
 2. Search for **Scene Transitions** or paste the [latest stable manifest URL](https://github.com/p4535992/foundryvtt-scene-transitions/releases/latest/download/module.json) into **Manifest URL**.
@@ -30,17 +30,33 @@ For Foundry VTT 9, use the [legacy manifest](https://raw.githubusercontent.com/D
 ## Play a transition
 
 1. As GM, right-click a scene and choose **Create Transition**.
-2. Add text, choose a background image or video, and set the duration and fades. Enable **Activate Scene** to switch scenes during playback.
+2. Add text, choose a background image or video, and set the duration and fades. **Activate Scene** switches scenes during playback. New transitions start with this option enabled unless you changed the world defaults. For existing transitions, check the saved value.
 3. Select **Save and Close**. Right-click the scene again and choose **Play Transition**.
 
 Use **Edit Transition** to update a saved transition or **Delete Transition** to remove it. In module settings, **Configure Default Options** sets the starting values for new transitions.
+
+### End a transition
+
+Click **×** at the top of the slide to dismiss it early. With **End Transition for Everyone** enabled, the GM's button closes the slide for all viewers. **Allow Players to End Transition** lets each player dismiss their own slide. Set **Duration** to **0** to keep a slide open until someone dismisses it.
+
+If you use **Hide for GM**, right-click the configured scene and choose **End Scene Transition**. You can also run this script macro as GM to end the slide for everyone.
+
+```js
+await game.modules.get("scene-transitions").api.end();
+```
+
+### Choose what appears
+
+- For a transparent PNG over the map, enable **Show the scene behind the image** and set **Opacity** to **1** to preserve the image's own transparency.
+- For a different tip or piece of lore each time, enter one choice per line in **Random text**. Use **Random image folder** to pick an image from a folder in User Data. The GM's client makes each choice once and sends the result to all viewers.
+- With **Share Media** enabled, choose a fixed image or video and click **Open in Share Media** to select recipients in that module.
 
 ![Editing a transition](wiki/img/preview.png)
 ![Transition preview](wiki/img/preview2.png)
 
 ### From a journal
 
-Choose **Play Transition From Journal** in the context menu. If the entry has several pages, select one to display. The optional **Play as Transition** header button uses the first page. Toggle it with **Display Journal Button** in the module settings.
+Choose **Play Transition From Journal** in the context menu. If the entry has several supported pages, select one to display. The play button in the journal header uses the current page. Toggle it with **Display Journal Button** in the module settings.
 
 [See journal playback](wiki/img/scene_transiction_journal_page_feature.gif)
 

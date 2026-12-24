@@ -1,39 +1,58 @@
 import CONSTANTS from "./constants.js";
-import { Utils } from "./utils.js";
 
-/** Combine a transition's options with the configured world defaults. */
+/** Only authored fields belong in scene flags. Never merge into a setting or another scene. */
 export class SceneTransitionOptions {
-  constructor(options) {
-    const defaultUserOption = Utils.getSetting(CONSTANTS.SETTING.DEFAULT_OPTIONS);
-    const defaultSystemOption = CONSTANTS.DEFAULT_SETTING;
-    const defaultOption = foundry.utils.mergeObject(defaultSystemOption, defaultUserOption);
-
-    this.action = options.action || defaultOption.action;
-    this.sceneID = options.sceneID || defaultOption.sceneID;
-    this.gmHide = Utils.isBoolean(options.gmHide) ? options.gmHide : defaultOption.gmHide;
-    this.fontColor = options.fontColor || defaultOption.fontColor;
-    this.fontSize = parseInt(options.fontSize) || defaultOption.fontSize;
-    this.bgImg = options.bgImg || defaultOption.bgImg;
-    this.bgPos = options.bgPos || defaultOption.bgPos;
-    this.bgLoop = Utils.isBoolean(options.bgLoop) ? options.bgLoop : defaultOption.bgLoop;
-    this.bgMuted = Utils.isBoolean(options.bgMuted) ? options.bgMuted : defaultOption.bgMuted;
-    this.bgSize = options.bgSize || defaultOption.bgSize;
-    this.bgColor = options.bgColor || defaultOption.bgColor;
-    this.bgOpacity = options.bgOpacity || defaultOption.bgOpacity;
-    this.fadeIn = options.fadeIn || defaultOption.fadeIn;
-    this.delay = options.delay || defaultOption.delay;
-    this.fadeOut = options.fadeOut || defaultOption.fadeOut;
-    this.volume = options.volume || defaultOption.volume;
-    this.audioLoop = Utils.isBoolean(options.audioLoop) ? options.audioLoop : defaultOption.audioLoop;
-    this.allowPlayersToEnd = Utils.isBoolean(options.allowPlayersToEnd)
-      ? options.allowPlayersToEnd
-      : defaultOption.allowPlayersToEnd;
-    this.gmEndAll = Utils.isBoolean(options.gmEndAll) ? options.gmEndAll : defaultOption.gmEndAll;
-    this.showUI = Utils.isBoolean(options.showUI) ? options.showUI : defaultOption.showUI;
-    this.activateScene = Utils.isBoolean(options.activateScene) ? options.activateScene : defaultOption.activateScene;
-    this.content = options.content || defaultOption.content;
-    this.audio = options.audio || defaultOption.audio;
-    this.fromSocket = Utils.isBoolean(options.fromSocket) ? options.fromSocket : defaultOption.fromSocket;
-    this.users = options.users || defaultOption.users;
+  constructor(input = {}, defaults = {}) {
+    for (const [key, fallback] of Object.entries(CONSTANTS.DEFAULT_SETTING)) {
+      const value = input[key] ?? defaults[key] ?? fallback;
+      if (typeof fallback === "boolean") {
+        this[key] = value === true || value === "true" || value === 1;
+      } else if (typeof fallback === "number") {
+        const number = Number.parseFloat(value);
+        const limit = key === "volume" || key === "bgOpacity" ? 1 : Infinity;
+        this[key] = Number.isFinite(number) ? Math.min(limit, Math.max(0, number)) : fallback;
+      } else this[key] = String(value);
+    }
+    if (this.bgColor === "transparent") {
+      this.transparent = true;
+      this.bgColor = CONSTANTS.DEFAULT_SETTING.bgColor;
+    }
   }
+}
+
+/** Read the world options without giving form controls a reference to the stored values. */
+export function worldDefaults() {
+  return new SceneTransitionOptions(game.settings.get(CONSTANTS.MODULE.ID, CONSTANTS.SETTING.DEFAULT_OPTIONS) || {});
+}
+
+function pick(items) {
+  return items[Math.floor(Math.random() * items.length)] ?? "";
+}
+
+/** Resolve random choices once on the sender so every viewer sees the same slide. */
+export async function resolveChoices(input) {
+  const options = { ...input };
+  if (Array.isArray(input.content)) options.content = pick(input.content);
+  if (Array.isArray(input.bgImg)) options.bgImg = pick(input.bgImg);
+  if (input.randomText) {
+    const lines = input.randomText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (lines.length) options.content = foundry.utils.escapeHTML(pick(lines));
+    delete options.randomText;
+  }
+  if (input.bgFolder) {
+    try {
+      const picker = foundry.applications.apps.FilePicker.implementation;
+      const { files } = await picker.browse("data", input.bgFolder);
+      const images = files.filter((path) => /\.(avif|gif|jpe?g|png|svg|webp)(?:[?#]|$)/i.test(path));
+      if (!images.length) throw new Error(game.i18n.localize("scene-transitions.noImages"));
+      options.bgImg = pick(images);
+    } catch (error) {
+      ui.notifications.warn(game.i18n.format("scene-transitions.folderError", { reason: error.message }));
+    }
+    delete options.bgFolder;
+  }
+  return options;
 }
