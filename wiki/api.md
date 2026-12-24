@@ -28,6 +28,7 @@ By default, the promise resolves after the selected clients have received the re
 | `playPlaylist(items, options?)`          | Show slide objects or preset references in order.                                                       |
 | `preview(options)`                       | Test locally without changing scenes. A configured RollTable rolls once per preview.                    |
 | `pause()`, `resume()`, `skip()`, `end()` | Pause, resume, advance one item or stop the whole sequence.                                             |
+| `previous()`                             | Replay the preceding slide with its original choices. Has no effect on the first slide.                 |
 | `isPlaying()`                            | Check whether this client has a transition on screen.                                                   |
 
 A GM can set `audience` to `"everyone"` (default), `"players"`, `"others"` or `"self"`. A nonempty `users` array narrows the audience to those active user IDs. Scene activation changes the world for all users even if a slide targets a subset. Private previews and player calls never activate a scene.
@@ -48,6 +49,8 @@ await api.playPlaylist([id, { content: "The gates swing open.", delay: 2000 }], 
 - `waitForCanvas` defaults to true. A timed transition waits up to 30 additional seconds for the destination scene to load on each client.
 
 ## Hooks
+
+Moving back emits `sceneTransitions.end` with `reason: "previous"` for the outgoing slide. The replay keeps the playback ID and emits the usual start and ready events with the earlier index. A pending `waitUntilFinished` call continues waiting for the sequence.
 
 `sceneTransitions.prePlay` runs on the sender before choosing media. Return `false` synchronously to cancel the request. Each viewer receives `sceneTransitions.start` on display and `sceneTransitions.ready` when the overlay is mounted. The latter is independent of Foundry’s `canvasReady`. Listen for `pause`, `resume`, `skip`, `end` and `error` under the same prefix. Slide events include the playback ID, scene ID, zero-based `index`, slide `count`, preview status and a copy of the options. Error events include an `error` object.
 

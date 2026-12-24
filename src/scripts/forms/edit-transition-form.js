@@ -97,8 +97,10 @@ function bindEditor(root, app) {
   const button = editor.querySelector(".st-play");
   const audio = editor.querySelector("audio");
   const next = editor.querySelector(".st-next");
+  const previous = editor.querySelector(".st-previous");
   let effects;
   const time = editor.querySelector(".st-time");
+  const meter = preview.querySelector(".st-duration");
   const hint = editor.querySelector(".st-table-hint");
   const field = (key) => form.elements.namedItem(prefix + key);
   const read = () => {
@@ -128,6 +130,8 @@ function bindEditor(root, app) {
     effects?.cancel();
     next.hidden = true;
     next.onclick = null;
+    previous.hidden = true;
+    previous.onclick = null;
     preview.querySelector("video")?.pause();
     audio.pause();
     if (playing) setPlaying(false);
@@ -176,12 +180,19 @@ function bindEditor(root, app) {
       const position = slidePosition(index, slides.length);
       if (position) time.value = position + " · " + time.value;
       effects = startEffects(preview, slide);
+      previous.hidden = index === 0;
+      previous.onclick = () => step(index - 1);
       next.hidden = index === slides.length - 1;
       next.onclick = () => step(index + 1);
-      cancelEnd = scheduleSlideEnd(video, slide.delay, () => {
-        if (slide.fadeOut) animation = preview.animate({ opacity: [1, 0] }, slide.fadeOut);
-        fadeTimer = setTimeout(() => step(index + 1), slide.fadeOut);
-      });
+      cancelEnd = scheduleSlideEnd(
+        video,
+        slide.delay,
+        () => {
+          if (slide.fadeOut) animation = preview.animate({ opacity: [1, 0] }, slide.fadeOut);
+          fadeTimer = setTimeout(() => step(index + 1), slide.fadeOut);
+        },
+        meter,
+      );
       for (const element of [video, slide.audio && audio].filter(Boolean)) {
         element.currentTime = 0;
         element.play().catch((error) => {

@@ -51,6 +51,8 @@ The Node tests use substitutes for Foundry's native query registry and users. Be
 8. Disable **Play on scene open** and switch away and back. Verify that **Play Transition** still works and that saving a scene with no transition leaves its flags untouched.
 9. In **Library**, create two presets and add them to the playlist. Pause, resume and skip from the GM overlay. Check that the player follows each action. Run a players-only macro with `waitUntilFinished: true` and ensure it resolves after the last slide.
 10. Add a **Play Transition** Region behavior and choose **Only the triggering user**. Check that a player token entering the region plays the slide on that client.
+11. Open **Scenes → Scene Transitions** as GM. Preview a configured scene locally and then use **Players only**. Close and reopen the launcher. Confirm it still controls the player and leaves the active scene unchanged.
+12. Step forward and back in a playlist with a RollTable. Both viewers should see the original result. Verify that the time bar pauses, that manual slides omit it and that **Loading scene…** disappears on the destination's `canvasReady`.
 
 ## Runtime and queries
 
@@ -71,11 +73,11 @@ Both operations refuse an existing destination without `--force`. Preserve any e
 
 Use `npm run lint`, `npm run format:check` or `npm test` for focused checks. `npm run format` applies Prettier. `npm run types:check` generates declarations under `.generated/types/` and validates [the example consumer](../tests/types/consumer.js). `npm run docs:check` builds `.generated/reference/index.html`. See [the build scripts](../build/README.md) for individual commands.
 
-Keep changes under **Unreleased** in [CHANGELOG.md](../CHANGELOG.md) until you choose a release version. Add a dated heading such as `## [14.0.0] - 2026-06-14` with a category such as `### Fixed` and a list of changes. For a local packaging check using that existing entry, run
+Keep changes under **Unreleased** in [CHANGELOG.md](../CHANGELOG.md) until you choose a release version. Add a dated heading such as `## [14.1.0] - 2026-12-25` with a category such as `### Fixed` and a list of changes. For a local packaging check using that existing entry, run
 
 ```sh
-npm run release:prepare -- --tag 14.0.0 --repository p4535992/foundryvtt-scene-transitions
-npm run verify:package -- --artifacts artifacts --tag 14.0.0 --repository p4535992/foundryvtt-scene-transitions
+npm run release:prepare -- --tag 14.1.0 --repository p4535992/foundryvtt-scene-transitions
+npm run verify:package -- --artifacts artifacts --tag 14.1.0 --repository p4535992/foundryvtt-scene-transitions
 ```
 
 These commands build in an isolated directory and check that `artifacts/module.json` matches the manifest in `artifacts/module.zip` byte for byte. The ZIP contains the `scene-transitions/` directory and the freshly compiled pack. Local preparation does not publish anything.

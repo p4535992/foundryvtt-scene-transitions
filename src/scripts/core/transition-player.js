@@ -39,8 +39,10 @@ export function styleSlide(element, options, preview = false) {
 }
 
 /** Keep the same pausable media clock in the editor and at the table. */
-export function scheduleSlideEnd(video, delay, finish) {
+export function scheduleSlideEnd(video, delay, finish, meter) {
   if (!delay) return;
+  const showProgress = meter && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  let progress;
   let timer,
     paused = false,
     elapsed = 0,
@@ -48,11 +50,17 @@ export function scheduleSlideEnd(video, delay, finish) {
     duration = delay;
   const cancel = () => {
     clearTimeout(timer);
+    progress?.cancel();
     video?.removeEventListener("loadedmetadata", metadata);
   };
   function schedule() {
     if (paused) return;
     started = performance.now();
+    if (showProgress) {
+      progress?.cancel();
+      progress = meter.animate({ transform: ["scaleX(1)", "scaleX(0)"] }, { duration, fill: "both" });
+      progress.currentTime = elapsed;
+    }
     timer = setTimeout(
       () => {
         cancel();
@@ -76,6 +84,7 @@ export function scheduleSlideEnd(video, delay, finish) {
     pause() {
       if (paused) return;
       paused = true;
+      progress?.pause();
       clearTimeout(timer);
       elapsed += performance.now() - started;
     },
@@ -130,6 +139,7 @@ export class SceneTransition {
     this.index = input.index ?? 0;
     this.count = input.count ?? 1;
     this.coverNext = input.coverNext;
+    this.coverPrevious = input.coverPrevious;
     this.preview = Boolean(input.preview);
     this.options = new SceneTransitionOptions(input, worldDefaults());
   }
@@ -173,6 +183,7 @@ export class SceneTransition {
       content: expandText(options.content, this.sceneId),
       showCloseButton: game.user.isGM || options.allowPlayersToEnd,
       showControls: game.user.isGM || this.preview,
+      hasPrevious: this.index > 0,
       hasNext: this.index + 1 < this.count,
       position: slidePosition(this.index, this.count),
     });
@@ -198,6 +209,7 @@ export class SceneTransition {
       .querySelector('[data-action="pause"]')
       ?.addEventListener("click", () => command(this.paused ? "resume" : "pause"));
     element.querySelector('[data-action="skip"]')?.addEventListener("click", () => command("skip"));
+    element.querySelector('[data-action="previous"]')?.addEventListener("click", () => command("previous"));
     document.body.append(element);
     this.#started = true;
     if (!this.preview) {
@@ -205,7 +217,7 @@ export class SceneTransition {
       history.length = Math.min(20, history.length);
     }
     this.#effects = startEffects(element, options);
-    this.#clock = scheduleSlideEnd(video, options.delay, () => this.#elapsed());
+    this.#clock = scheduleSlideEnd(video, options.delay, () => this.#elapsed(), element.querySelector(".st-duration"));
     if (video) video.play().catch((error) => this.#mediaError(error));
     if (options.audio) void this.#playAudio();
     if (this.paused) {
@@ -228,7 +240,10 @@ export class SceneTransition {
       (board.ready && board.scene?.id === this.destination)
     )
       return this.destroy(false, "finished");
+    const loading = this.element.querySelector(".st-loading");
+    loading.hidden = false;
     const release = () => {
+      loading.hidden = true;
       this.#releaseCanvas?.();
       if (!this.paused) this.destroy(false, "finished");
       else this.#clock = undefined;
@@ -306,7 +321,9 @@ export class SceneTransition {
     clearTimeout(this.#fadeTimer);
     // Keep the underlying game covered across both fades and the next template render.
     if (this.#backdrop) {
-      if (this.element && this.coverNext && !this.options.transparent && ["finished", "skipped"].includes(reason)) {
+      const cover =
+        reason === "previous" ? this.coverPrevious : this.coverNext && ["finished", "skipped"].includes(reason);
+      if (this.element && cover && !this.options.transparent) {
         this.#backdrop.className = "scene-transitions-backdrop";
         this.#backdrop.style.backgroundColor = this.options.bgColor;
         this.#backdrop.style.zIndex = this.element.style.zIndex;

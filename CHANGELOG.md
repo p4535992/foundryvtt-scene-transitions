@@ -2,14 +2,21 @@
 
 ## [Unreleased]
 
+## [14.1.0] - 2026-12-25
+
+**Before upgrading**, make sure your world runs on **Foundry VTT 14**. Saved transitions now play on scene entry by default. For manual playback only, disable **Play on scene open** in **Scene Configuration → Transitions** and save the scene.
+
+[Screenshots and demos](https://github.com/p4535992/foundryvtt-scene-transitions/blob/14.1.0/wiki/gallery.md) · [Macro and API guide](https://github.com/p4535992/foundryvtt-scene-transitions/blob/14.1.0/wiki/api.md)
+
 ### Added
 
-- Add a playback API, lifecycle hooks, waitable playlists, world presets, JSON import and export, session history and a native Region behavior.
-- Add canvas loading checks, pause and skip controls, motion effects, typewriter text and viewer-specific placeholders.
-- Show the current slide number and playlist length in the local preview and GM controls.
-- Edit and preview transitions in a dedicated Foundry 14 scene configuration tab.
-- Play configured transitions on scene entry. The GM can turn off **Play on scene open** per scene.
-- Select a world RollTable for randomized captions, images or another scene's complete transition.
+- Edit a transition in a dedicated scene configuration tab and preview unsaved changes privately.
+- Search saved scenes and presets from the GM's Scenes sidebar. Preview locally or send a presentation to everyone or just the players without changing the map.
+- Pause, skip or go back a slide in the preview and GM controls. Track playlist progress, time remaining and clients still loading the destination.
+- Save world presets, import and export JSON, review session history and trigger transitions with a native Region behavior.
+- Control playback from macros with lifecycle hooks, playlists that can be awaited and `api.previous()`.
+- Add motion effects, typewriter text and viewer-specific placeholders.
+- Select a world RollTable for randomized captions, images or another scene's complete transition. Each play or preview uses the first result of one roll. Consecutive repeats are possible.
 - Choose a random background from a User Data folder and a random line of text once per group ([#16](https://github.com/p4535992/foundryvtt-scene-transitions/issues/16), [#18](https://github.com/p4535992/foundryvtt-scene-transitions/issues/18)).
 - Open the selected image or video in Share Media when enabled ([#31](https://github.com/p4535992/foundryvtt-scene-transitions/issues/31)).
 - Show the scene behind transparent images ([#43](https://github.com/p4535992/foundryvtt-scene-transitions/issues/43)).
@@ -17,16 +24,15 @@
 
 ### Changed
 
-- Require Foundry VTT 14 and use native user queries for GM commands and completion tracking.
-- Use the first result of one native RollTable roll on each play or preview, including consecutive repeats.
-- Verify the module on Foundry VTT 14.371. New scene transitions default to activating the scene. Saved choices and world defaults still take precedence.
+- Use Foundry's native user queries for GM commands and completion tracking. SocketLib is no longer required.
+- Activate the destination scene by default for new transitions. Saved choices and world defaults still take precedence.
 - Restrict shared transitions to GMs. Players can run local slides and dismiss them when allowed.
 - Build the example macro compendium from its JSON source when preparing a release.
 
 ### Fixed
 
 - Keep the game covered between opaque slides. Preserve the current zoom or pan during a fade and keep completed effects from restarting on resume.
-- Restore editing, saving, media playback and scene activation on Foundry VTT 14 ([#50](https://github.com/p4535992/foundryvtt-scene-transitions/issues/50), [#51](https://github.com/p4535992/foundryvtt-scene-transitions/issues/51)).
+- Restore editing, saving, media playback and scene activation on Foundry VTT 14. Tested on 14.371 ([#50](https://github.com/p4535992/foundryvtt-scene-transitions/issues/50), [#51](https://github.com/p4535992/foundryvtt-scene-transitions/issues/51)).
 - Isolate each slide's settings, media and timers when moving between scenes or reusing a macro ([#42](https://github.com/p4535992/foundryvtt-scene-transitions/issues/42)).
 - Keep slides visible under the hidden interface rules of Monk's Common Display ([#46](https://github.com/p4535992/foundryvtt-scene-transitions/issues/46)).
 

@@ -1,0 +1,32 @@
+<section class="st-launch">
+    <input type="search" autocomplete="off" placeholder="{{localize 'scene-transitions.launcher.search'}}" aria-label="{{localize 'scene-transitions.launcher.search'}}">
+    <label class="st-recipient">{{localize "scene-transitions.audience"}}
+        <select>
+            <option value="everyone">{{localize "scene-transitions.launcher.everyone"}}</option>
+            <option value="players">{{localize "scene-transitions.launcher.players"}}</option>
+        </select>
+    </label>
+    <p class="hint">{{localize "scene-transitions.launcher.hint"}}</p>
+    <div class="st-live" role="group" aria-label="{{localize 'scene-transitions.launcher.live'}}" hidden>
+        <span aria-live="polite"><small></small><strong></strong></span>
+        <button type="button" class="icon fa-solid fa-backward-step" data-command="previous" title="{{localize 'scene-transitions.previous'}}" aria-label="{{localize 'scene-transitions.previous'}}"></button>
+        <button type="button" class="icon fa-solid fa-pause" data-command="pause" title="{{localize 'scene-transitions.pause'}}" aria-label="{{localize 'scene-transitions.pause'}}"></button>
+        <button type="button" class="icon fa-solid fa-play" data-command="resume" title="{{localize 'scene-transitions.resume'}}" aria-label="{{localize 'scene-transitions.resume'}}"></button>
+        <button type="button" class="icon fa-solid fa-forward-step" data-command="skip" title="{{localize 'scene-transitions.next'}}" aria-label="{{localize 'scene-transitions.next'}}"></button>
+        <button type="button" class="icon fa-solid fa-stop" data-command="end" title="{{localize 'scene-transitions.endSceneTransition'}}" aria-label="{{localize 'scene-transitions.endSceneTransition'}}"></button>
+    </div>
+    <ul class="st-results scrollable">
+        {{#each rows}}
+        <li data-source="{{#if preset}}preset{{else}}scene{{/if}}" data-id="{{id}}">
+            <i class="fa-solid {{#if preset}}fa-layer-group{{else}}fa-map{{/if}}" aria-hidden="true"></i>
+            <div>
+                <span class="st-title">{{name}}</span>
+                <small>{{#if preset}}{{localize 'scene-transitions.launcher.preset'}}{{else}}{{localize 'scene-transitions.launcher.scene'}}{{/if}}</small>
+            </div>
+            <button type="button" class="icon fa-solid fa-eye" data-command="preview" title="{{localize 'scene-transitions.preview'}}" aria-label="{{localize 'scene-transitions.preview'}} {{name}}"></button>
+            <button type="button" data-command="play" aria-label="{{localize 'scene-transitions.launcher.play'}} {{name}}"><i class="fa-solid fa-play"></i>{{localize "scene-transitions.launcher.play"}}</button>
+        </li>
+        {{/each}}
+    </ul>
+    <p class="st-empty hint" role="status" {{#if rows}}hidden{{/if}}>{{localize "scene-transitions.launcher.empty"}}</p>
+</section>

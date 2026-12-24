@@ -1,6 +1,6 @@
 export const MODULE_ID = "scene-transitions";
 export const MODULE_TITLE = "Scene Transitions";
-export const MODULE_VERSION = "14.0.0";
+export const MODULE_VERSION = "14.1.0";
 export const MODULE_PATH = `modules/${MODULE_ID}`;
 
 const CONSTANTS = {
@@ -55,6 +55,7 @@ const CONSTANTS = {
     SHOW_JOURNAL_HEADER: "show-journal-header-transition",
   },
   TEMPLATE: {
+    LAUNCHER: `${MODULE_PATH}/templates/transition-launcher.hbs`,
     EDIT_TRANSITION_FORM: `${MODULE_PATH}/templates/edit-transition-form.hbs`,
     SCENE_TRANSITION: `${MODULE_PATH}/templates/scene-transition.hbs`,
   },

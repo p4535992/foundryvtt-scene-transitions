@@ -3,6 +3,9 @@
     <div class="st-controls">
     {{#if showControls}}
     {{#if position}}<span class="st-position" role="status">{{position}}</span>{{/if}}
+    {{#if hasPrevious}}
+    <button type="button" data-action="previous" aria-label="{{localize 'scene-transitions.previous'}}" title="{{localize 'scene-transitions.previous'}}"><i class="fa-solid fa-backward-step"></i></button>
+    {{/if}}
     <button type="button" data-action="pause" aria-label="{{localize 'scene-transitions.pause'}}" title="{{localize 'scene-transitions.pause'}}"><i class="fa-solid fa-pause"></i></button>
     {{#if hasNext}}
     <button type="button" data-action="skip" aria-label="{{localize 'scene-transitions.next'}}" title="{{localize 'scene-transitions.next'}}"><i class="fa-solid fa-forward-step"></i></button>
@@ -16,4 +19,6 @@
     {{/if}}
     <div class="scene-transitions-bg"></div>
     <div class="scene-transitions-content">{{{content}}}</div>
+    {{#if showControls}}<div class="st-duration" aria-hidden="true"></div>{{/if}}
+    <span class="st-loading" role="status" hidden>{{localize "scene-transitions.loading"}}</span>
 </div>

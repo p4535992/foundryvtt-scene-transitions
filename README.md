@@ -22,7 +22,9 @@ Scene Transitions lets a GM show players a title card, an image or a video while
 
 ## Installation
 
-This branch requires **Foundry VTT 14**. It uses Foundry's native user queries for shared playback. See the [changelog](CHANGELOG.md) for changes awaiting release.
+Scene Transitions **14.1.0** requires **Foundry VTT 14**. Shared playback uses Foundry's native user queries and requires no additional module.
+
+**Upgrading from 14.0.0?** Saved transitions now play on scene entry by default. To keep a transition manual, turn off **Play on scene open** in **Scene Configuration → Transitions** and save the scene.
 
 1. In Foundry Setup, open **Add-on Modules → Install Module**.
 2. Search for **Scene Transitions** or paste the [latest stable manifest URL](https://github.com/p4535992/foundryvtt-scene-transitions/releases/latest/download/module.json) into **Manifest URL**.
@@ -42,9 +44,21 @@ Right-click a scene and choose **Play Transition** to start it manually. **Audie
 
 <img src="wiki/img/v14/effects.png" width="600" alt="Foundry 14 scene settings with a Moonkeep preview, slow zoom, typewriter text and loading options">
 
+### Play a saved transition without changing scenes
+
+As GM, click **Scene Transitions** at the bottom of the **Scenes** sidebar. Search by name and check the **Preset** or **Scene** label when two entries have the same title.
+
+- Use the eye to preview locally. Close the preview to return to the same search.
+- Select **Everyone** or **Players only**, then click **Play**. The map stays put even if the scene normally activates on playback.
+- The controls above the results follow the presentation you sent. You can reopen the panel to control a players-only presentation. Changing the audience selector affects the next launch.
+
+[See the GM launcher](wiki/img/v14/launcher.png)
+
 ### Control playback
 
-As GM, click **Pause** to freeze the slide, text effects and media. Click **Resume** to continue or **Next** to advance a playlist. With **Keep the slide visible until the scene is ready** enabled in **Playback**, a timed slide waits for this client's scene to load. After 30 extra seconds the slide closes even if the canvas failed to load.
+As GM, click **Pause** to freeze the slide, text effects and media. Click **Resume** to continue. **Next** and **Previous slide** move through a playlist in the overlay or local preview. Going back replays the same slide with its original image, text and RollTable result. Starting a new playback rolls again.
+
+The thin bar in the GM view and local preview shows the remaining slide time. It pauses with playback and stays hidden for manual slides and reduced motion. If the timer ends before the destination is ready, **Loading scene…** appears while **Keep the slide visible until the scene is ready** is enabled. The extra wait is limited to 30 seconds per client.
 
 [Watch the GM controls](wiki/img/v14/gm-controls.webm) · [Compare the GM and player views](wiki/gallery.md#at-the-table)
 

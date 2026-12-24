@@ -16,10 +16,12 @@
         <div class="scene-transitions-preview">
             <div class="scene-transitions-bg"></div>
             <div class="scene-transitions-content"></div>
+            <div class="st-duration" aria-hidden="true"></div>
         </div>
         <div class="st-transport">
             <span><i class="fa-solid fa-clapperboard"></i> {{localize "scene-transitions.preview"}}</span>
             <output class="st-time"></output>
+            <button type="button" class="st-previous" title="{{localize 'scene-transitions.previous'}}" aria-label="{{localize 'scene-transitions.previous'}}" hidden><i class="fa-solid fa-backward-step"></i></button>
             <button type="button" class="st-next" hidden><i class="fa-solid fa-forward-step"></i>{{localize "scene-transitions.next"}}</button>
             <button type="button" class="st-play"><i class="fa-solid fa-play"></i>{{localize "scene-transitions.playPreview"}}</button>
         </div>

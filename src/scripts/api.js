@@ -95,6 +95,11 @@ async function skip() {
   await control("skip");
 }
 
+/** Replay the previously resolved slide, if any, without rolling again. */
+async function previous() {
+  await control("previous");
+}
+
 /** Keep the original macro signature and recipient selection.
  * @param {PlaybackOptions & {fromSocket?:boolean,action?:"end"}} input Transition settings.
  * @param {boolean} [showMe] Include the requesting GM.
@@ -149,6 +154,8 @@ export default {
   resume,
   /** Advance past one slide. */
   skip,
+  /** Go back one slide. */
+  previous,
   /** Terminate playback and the remaining sequence. */
   end,
   /** Dispatch a legacy macro. */

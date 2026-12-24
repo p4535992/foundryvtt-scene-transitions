@@ -11,7 +11,11 @@ These recordings use two world presets, **Moonkeep** and **Emberlight**. Each We
 
 ## At the table
 
-The GM paused this playlist on the first slide. **Show UI** and **Allow Players to End Transition** were both off. The player sees only the title card.
+The **Scene Transitions** button in the Scenes sidebar opens the GM launcher. Here the GM searched for “moon” and sent **Moonkeep Crossing** to the players. The controls above the results still work when the GM has no overlay.
+
+<img src="img/v14/launcher.png" alt="GM launcher showing the audience, playlist controls and matching presets and scenes" width="430">
+
+The two screenshots below show the same moment in a presentation sent to everyone. The GM paused on the first slide with **Show UI** and **Allow Players to End Transition** off. The player sees only the title card.
 
 | GM                                                                                                  | Player                                                                                       |
 | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |

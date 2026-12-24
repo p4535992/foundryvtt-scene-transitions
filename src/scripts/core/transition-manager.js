@@ -35,7 +35,7 @@ export async function resolveSlides(input, items) {
 
 function playItem(payload, index, backdrop) {
   const { playbackId, autoSceneId, sceneID, activateScene, preview, local, slides } = payload;
-  const next = slides?.[index + 1];
+  const opaque = (slide) => slide && !new SceneTransitionOptions(slide, worldDefaults()).transparent;
   const item = {
     ...(slides?.[index] ?? payload),
     playbackId,
@@ -45,7 +45,8 @@ function playItem(payload, index, backdrop) {
     preview,
     index,
     count: slides?.length ?? 1,
-    coverNext: next && !new SceneTransitionOptions(next, worldDefaults()).transparent,
+    coverNext: opaque(slides?.[index + 1]),
+    coverPrevious: opaque(slides?.[index - 1]),
   };
   if (local) item.gmEndAll = false;
   if (preview) Object.assign(item, { gmHide: false, allowPlayersToEnd: true });
@@ -55,16 +56,13 @@ function playItem(payload, index, backdrop) {
 
 async function runSequence(session, payload, first) {
   let current = first;
-  let reason = await current.finished;
-  for (
-    let index = 1;
-    index < payload.slides?.length && session === localSession && ["finished", "skipped"].includes(reason);
-    index++
-  ) {
+  while (true) {
+    const reason = await current.finished;
+    if (session !== localSession || !["finished", "skipped", "previous"].includes(reason)) return reason;
+    const index = current.index + (reason === "previous" ? -1 : 1);
+    if (!payload.slides?.[index]) return reason;
     current = await playItem(payload, index, session.backdrop);
-    reason = await current.finished;
   }
-  return reason;
 }
 
 /** Execute an authorized query on this viewer without rebroadcasting it. */
@@ -78,6 +76,10 @@ export async function executeAction(payload) {
         break;
       case "skip":
         current.destroy(false, "skipped");
+        break;
+      case "previous":
+        if (current.index === 0) return false;
+        current.destroy(false, "previous");
         break;
       case "pause":
         current.setPaused(true);
@@ -145,7 +147,13 @@ async function waitForAll(ids, playbackId) {
   await Promise.all(
     ids.map(async (id) => {
       while (game.users.get(id)?.active) {
-        const reason = await moduleSocket.executeAsUser("wait", id, { playbackId });
+        let reason;
+        try {
+          reason = await moduleSocket.executeAsUser("wait", id, { playbackId });
+        } catch (error) {
+          if (!game.users.get(id)?.active) return;
+          throw error;
+        }
         if (reason === "error") throw new Error(game.i18n.localize("scene-transitions.queryFailed"));
         if (reason !== "playing") return;
       }
@@ -170,12 +178,12 @@ async function sendToViewers(options, payload) {
 
 /** Broadcast a GM command. A viewer can dismiss only their permitted local slide. */
 export async function control(action, options = {}) {
-  if (action === "end") request++;
+  if (action === "end" && !options.playbackId) request++;
   const current = SceneTransition.activeTransition;
-  if (!game.user.isGM || current?.preview || options.audience === "self") {
+  if (!game.user.isGM || (current?.preview && !options.playbackId) || options.audience === "self") {
     if (!current || (!game.user.isGM && !current.preview && (action !== "end" || !current.options.allowPlayersToEnd)))
       return;
-    await executeAction({ action });
+    await executeAction({ action, playbackId: options.playbackId });
     return;
   }
   const command = options.playbackId ? { action, playbackId: options.playbackId } : { action };
@@ -187,7 +195,7 @@ export async function end() {
   await control("end");
 }
 
-async function dispatch(input, { preview = false, privateVisit = false, items } = {}) {
+async function dispatch(input, { preview = false, privateVisit = false, items, onDispatched } = {}) {
   const local = preview || privateVisit || !game.user.isGM;
   const id = foundry.utils.randomID();
   if (Hooks.call("sceneTransitions.prePlay", { id, options: { ...input }, preview }) === false) return;
@@ -220,6 +228,7 @@ async function dispatch(input, { preview = false, privateVisit = false, items } 
       .preload(scene.id, { broadcast: true })
       .catch((error) => console.warn("Scene Transitions | Preload failed", error));
   const ids = await sendToViewers({ audience, users }, payload);
+  onDispatched?.({ playbackId: id, users: ids, count: slides.length });
   if (scene && current === request) {
     activationTimer = setTimeout(
       () =>

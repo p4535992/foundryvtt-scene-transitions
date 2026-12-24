@@ -4,6 +4,7 @@ import { registerScenePlayback, registerQueries } from "./scripts/core/transitio
 import { registerRegionBehavior } from "./scripts/integrations/region.js";
 import CONSTANTS, { MODULE_ID } from "./scripts/constants.js";
 import { editSceneTransition, registerEditor } from "./scripts/forms/edit-transition-form.js";
+import { addLauncher } from "./scripts/forms/transition-launcher.js";
 import { registerSettings } from "./scripts/settings.js";
 import { SceneTransition } from "./scripts/core/transition-player.js";
 import { sceneOptions } from "./scripts/core/transition-options.js";
@@ -20,6 +21,7 @@ Hooks.once("setup", () => {
   registerScenePlayback();
 });
 Hooks.once("devModeReady", ({ registerPackageDebugFlag }) => registerPackageDebugFlag(MODULE_ID));
+Hooks.on("renderSceneDirectory", addLauncher);
 
 function rowId(row) {
   const { sceneId, entryId, documentId, pageId } = (row[0] ?? row).dataset;

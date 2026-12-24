@@ -1,6 +1,6 @@
 {
   "name": "scene-transitions",
-  "version": "14.0.0",
+  "version": "14.1.0",
   "description": "Show a transition between scenes or present a journal page or macro as a slide in Foundry VTT.",
   "private": true,
   "type": "module",

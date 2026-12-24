@@ -107,6 +107,30 @@ test("a paused animation cannot keep a dismissed slide open or remove its replac
   assert.equal(SceneTransition.activeTransition, replacement);
 });
 
+test("the timer bar follows pauses, updated video duration and manual playback", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const video = new EventTarget();
+  const finish = t.mock.fn();
+  const meter = { animate: t.mock.fn(() => ({ pause: t.mock.fn(), cancel: t.mock.fn() })) };
+  const clock = scheduleSlideEnd(video, 1200, finish, meter);
+  const first = meter.animate.mock.calls[0];
+  assert.equal(first.arguments[1].duration, 1200);
+  clock.pause();
+  assert.equal(first.result.pause.mock.callCount(), 1);
+  video.duration = 0.6;
+  video.dispatchEvent(new Event("loadedmetadata"));
+  t.mock.timers.tick(1500);
+  assert.equal(finish.mock.callCount(), 0);
+  clock.resume();
+  assert.equal(first.result.cancel.mock.callCount(), 1);
+  assert.equal(meter.animate.mock.calls[1].arguments[1].duration, 600);
+  t.mock.timers.tick(600);
+  assert.equal(finish.mock.callCount(), 1);
+  assert.equal(meter.animate.mock.calls[1].result.cancel.mock.callCount(), 1);
+  scheduleSlideEnd(video, 0, finish, meter);
+  assert.equal(meter.animate.mock.callCount(), 2);
+});
+
 test("video metadata updates the preview and playback clock and a cancelled preview stays stopped", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const video = new EventTarget();
@@ -253,6 +277,8 @@ test("the built module registers V14 queries and its public API", async (t) => {
   }
   await api.end();
   assert.equal(calls.at(-1).payload.action, "end");
+  await api.previous();
+  assert.ok(calls.slice(-2).every(({ payload }) => payload.action === "previous"));
   await t.test("the native audience supports waiting for players and excludes the GM", async (t) => {
     const query = player.query;
     const send = t.mock.method(player, "query");
@@ -440,6 +466,8 @@ test("the built module registers V14 queries and its public API", async (t) => {
     );
     assert.equal(readSettings.mock.callCount(), 0);
     globals.game.user = globals.game.users.get("player");
+    hooks.get("renderSceneDirectory")({}, {});
+    await api.previous();
     await entry.api.macro({ sceneID: "A", activateScene: true, content: "Ignored" });
     assert.equal(calls.length, before);
     assert.equal(globals.game.scenes.preload.mock.callCount(), 2);

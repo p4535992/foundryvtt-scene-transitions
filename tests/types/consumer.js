@@ -26,6 +26,7 @@ export async function checkConsumer(api) {
   await api.pause();
   await api.resume();
   await api.skip();
+  await api.previous();
   // @ts-expect-error Only named audiences are supported.
   await api.play({ audience: "unknown" });
   await api.macro({ rollTable: "tableId", delay: 0 }, true);
