@@ -1,0 +1,45 @@
+name: Check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the requested revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Use the npm version pinned in package.json
+        shell: bash
+        run: |
+          spec=$(node -p 'require("./package.json").packageManager')
+          [[ "$spec" =~ ^npm@[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "npm@$(npm --version)" != "$spec" ]]; then
+            npm install --global --ignore-scripts --no-audit --no-fund "$spec"
+          fi
+          test "npm@$(npm --version)" = "$spec"
+          echo "Node $(node --version), $spec"
+
+      - name: Install the locked dependencies
+        run: npm ci
+
+      - name: Run project checks, including strict TypeDoc validation
+        run: npm run check

@@ -1,0 +1,140 @@
+{
+  "scene-transitions": {
+    "setting": {
+      "show-journal-header-transition": {
+        "name": "Display Journal Button",
+        "hint": "Enable to display a 'Play as Transition' button on journal windows that when clicked will play the selected page like a scene transition"
+      },
+      "resetAllSettings": {
+        "name": "Reset settings to default",
+        "label": "Reset Settings to Default",
+        "hint": "This will reset all of the settings of back to the active game system's default."
+      },
+      "debug": {
+        "name": "Enable Debugging",
+        "label": "Prints debug messages to the console",
+        "hint": "Enable to help debug issues with this module, otherwise disable this option during normal use"
+      },
+      "defaultOptionsMenu": {
+        "name": "Configure Default Options",
+        "hint": "Configure Default Options",
+        "label": "Configure Default Options"
+      }
+    },
+    "configureDefaultOptions": "Configure Default Options",
+    "editSceneTransition": "Edit Scene Transition",
+    "endSceneTransition": "End Scene Transition",
+    "form": {
+      "button": {
+        "reset": {
+          "tooltip": "Reset to Default",
+          "label": "Reset to Default"
+        },
+        "save": {
+          "label": "Save and Close",
+          "tooltip": "Save and Close"
+        }
+      },
+      "content": {
+        "header": "Content"
+      },
+      "background": {
+        "header": "Background"
+      },
+      "video": {
+        "header": "Video"
+      },
+      "audio": {
+        "header": "Audio",
+        "label": "Audio"
+      },
+      "transition": {
+        "header": "Transition"
+      },
+      "other": {
+        "header": "Other"
+      },
+      "gmHide": {
+        "label": "Hide for GM",
+        "note": "Do not show the transition for GMs"
+      },
+      "fontColor": {
+        "label": "Font Color"
+      },
+      "fontSize": {
+        "label": "Font Size",
+        "unit": "Pixels"
+      },
+      "activateScene": {
+        "label": "Activate Scene",
+        "note": "Activate the scene when the transition is played"
+      },
+      "bgImg": {
+        "label": "Image/Video"
+      },
+      "bgPos": {
+        "label": "Position",
+        "note": "Uses CSS values, such as: bottom, center, top, 100px 100px"
+      },
+      "bgLoop": {
+        "label": "Loop Video"
+      },
+      "bgMuted": {
+        "label": "Mute Video"
+      },
+      "bgSize": {
+        "label": "Size",
+        "note": "Uses CSS values, such as: auto, contain, cover, 50%"
+      },
+      "bgColor": {
+        "label": "Color"
+      },
+      "bgOpacity": {
+        "label": "Opacity",
+        "note": "1 is 100%, 0.5 is 50%, etc."
+      },
+      "fadeIn": {
+        "label": "Fade-In",
+        "unit": "Milliseconds"
+      },
+      "delay": {
+        "label": "Duration",
+        "note": "How long the transition will stay on-screen",
+        "unit": "Milliseconds"
+      },
+      "fadeOut": {
+        "label": "Fade-Out",
+        "unit": "Milliseconds"
+      },
+      "volume": {
+        "label": "Volume"
+      },
+      "audioLoop": {
+        "label": "Loop Audio"
+      },
+      "allowPlayersToEnd": {
+        "label": "Allow Players to End Transition",
+        "note": "Allow players to end the transition on their client"
+      },
+      "gmEndAll": {
+        "label": "End Transition for Everyone",
+        "note": "When the GM ends the transition, end it for everyone"
+      },
+      "showUI": {
+        "label": "Allow Players to Use Foundry UI",
+        "note": "Allow players to use the Foundry UI while the transition is playing"
+      }
+    },
+    "label": {
+      "editTransition": "Edit Transition",
+      "deleteTransition": "Delete Transition",
+      "playTransition": "Play Transition",
+      "playTransitionFromJournal": "Play Transition From Journal"
+    },
+    "scene": {
+      "config": {
+        "title": "Scene Transitions"
+      }
+    }
+  }
+}

@@ -1,44 +1,26 @@
 ---
 name: Bug report
-about: Create a report to help us improve
-title: "[BUG]"
+about: Report a problem with Scene Transitions
+title: "[BUG] "
 labels: bug
 assignees: ''
-
 ---
 
-**Module Version:** v0.0.0
+### What happened?
 
-**Before open any issue**
+Describe the expected and actual results. Indicate whether the problem affects the GM, players or both.
 
-1) Enable the module setting _"Enable debugging"_
-2) Click F12 go to the _console_ tab 
-3) make the test you want and replicate the error
-4) Go to the tab console open on point 2) and just right click and click 'Save as' and 'Save' or send a screenshot of the exception on the console.
-5) Attach the text file on the github issue with all the logs related tot he module, or send a screenshot of the messages on the console.
+### Steps to reproduce
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+Include the media type, relevant options and whether playback started from a scene, journal or macro.
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+### Environment
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+- Foundry version and game system
+- Scene Transitions and socketlib versions
+- Browser or desktop client and hosting service
+- Other enabled modules, if relevant
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+### Diagnostics
 
-**Browser:**
- - 
-
-**Foundry Version:** 
-
-**Game System:** 
-
-**Additional context**
-Add any other context (like other modules installed) about the problem here.
+Select **Enable Debugging** in the module settings, reproduce the problem and check the browser console with F12. Attach relevant messages or screenshots after removing private information.
