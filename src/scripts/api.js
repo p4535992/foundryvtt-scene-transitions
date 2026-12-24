@@ -1,9 +1,42 @@
 import { SceneTransition } from "./scene-transition.js";
-import { resolveChoices, worldDefaults } from "./scene-transition-options.js";
+import { resolveChoices, sceneOptions, worldDefaults } from "./scene-transition-options.js";
 import { sceneTransitionsSocket } from "./socket.js";
 
 let activationTimer;
 let request = 0;
+
+/** Separate a group activation from a private visit, login or canvas redraw. */
+export function registerScenePlayback() {
+  let viewed;
+  const enter = async (scene, { shared = false, alreadyPlayed = false } = {}) => {
+    if (!shared && viewed === scene?.id) return;
+    viewed = scene?.id;
+    const current = ++request;
+    clearTimeout(activationTimer);
+    const prior = SceneTransition.activeTransition;
+    if (prior?.autoSceneId && prior.autoSceneId !== viewed) prior.destroy(true);
+    if (!scene || alreadyPlayed) return;
+    const options = sceneOptions(scene);
+    if (!options?.autoPlay) return;
+    const slide = { ...options, activateScene: false, autoSceneId: scene.id };
+    if (shared) return macro(slide, true);
+    // Visiting a scene or joining the world must never interrupt another viewer.
+    const local = await resolveChoices(slide);
+    if (current === request) await executeAction({ ...local, gmEndAll: false });
+  };
+  Hooks.on("updateScene", (scene, changes, operation, userId) => {
+    if (changes.active !== true) return;
+    // Called on every client before Foundry draws the newly active scene.
+    return enter(scene, { shared: true, alreadyPlayed: operation.sceneTransitionsPlayed || game.user.id !== userId });
+  });
+  Hooks.on("canvasInit", (board) => {
+    if (game.ready) return enter(board.scene);
+  });
+  Hooks.on("canvasTearDown", (_board, options) => {
+    if (options?.nextScene === null) return enter(null);
+  });
+  Hooks.once("ready", () => enter(canvas.scene));
+}
 
 /**
  * Display a slide on this client or dismiss its current slide.
@@ -53,7 +86,10 @@ async function macro(input, showMe = false) {
 
   if (scene && current === request) {
     activationTimer = setTimeout(
-      () => scene.activate().catch((error) => ui.notifications.error(error.message)),
+      () =>
+        scene
+          .activate({ updateOptions: { sceneTransitionsPlayed: true } })
+          .catch((error) => ui.notifications.error(error.message)),
       options.fadeIn ?? worldDefaults().fadeIn,
     );
   }

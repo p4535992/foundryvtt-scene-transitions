@@ -8,7 +8,7 @@ import { runBuild } from "../build/build.js";
 import { getModuleDirectory, PROJECT_ROOT, readManifest } from "../build/config.js";
 import { getPackJobs, runPacks } from "../build/packs.js";
 import CONSTANTS from "../src/scripts/constants.js";
-import { SceneTransition } from "../src/scripts/scene-transition.js";
+import { SceneTransition, scheduleSlideEnd } from "../src/scripts/scene-transition.js";
 import { SceneTransitionOptions } from "../src/scripts/scene-transition-options.js";
 
 test("scene settings preserve zero, false and empty media without changing world defaults", () => {
@@ -74,6 +74,28 @@ test("a paused animation cannot keep a dismissed slide open or remove its replac
   assert.equal(SceneTransition.activeTransition, replacement);
 });
 
+test("video metadata updates the preview and playback clock and a cancelled preview stays stopped", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const video = new EventTarget();
+  video.readyState = 0;
+  const finish = t.mock.fn();
+  const cancel = scheduleSlideEnd(video, 1000, finish);
+  cancel();
+  video.duration = 0.2;
+  video.dispatchEvent(new Event("loadedmetadata"));
+  t.mock.timers.tick(1000);
+  assert.equal(finish.mock.callCount(), 0);
+  video.duration = NaN;
+  scheduleSlideEnd(video, 1000, finish);
+  video.duration = 0.25;
+  video.dispatchEvent(new Event("loadedmetadata"));
+  t.mock.timers.tick(250);
+  assert.equal(finish.mock.callCount(), 1);
+  scheduleSlideEnd(video, 0, finish);
+  t.mock.timers.tick(2000);
+  assert.equal(finish.mock.callCount(), 1);
+});
+
 async function temporaryOutput(t) {
   const parent = path.join(PROJECT_ROOT, ".test-tmp");
   await fs.mkdir(parent, { recursive: true });
@@ -97,16 +119,19 @@ test("the built module registers its API and routes macros through socketlib", a
     executeForOthers: t.mock.fn(),
   };
   const browse = t.mock.fn(async () => ({ files: ["ignore.txt", "chosen.WEBP?version=1"] }));
+  const sheet = { TABS: { sheet: { tabs: [{ id: "basics" }] } }, PARTS: { basics: {}, footer: {} } };
   const globals = {
+    Handlebars: { registerHelper: t.mock.fn() },
     foundry: {
       applications: {
+        sheets: { SceneConfig: sheet },
         api: { ApplicationV2: class {}, HandlebarsApplicationMixin: (base) => base },
         apps: { FilePicker: { implementation: { browse } } },
       },
       utils: { escapeHTML: (s) => s.replaceAll("<", "&lt;") },
     },
     ui: { notifications: { warn: t.mock.fn() } },
-    Hooks: { once: (name, handler) => hooks.set(name, handler), on: () => {} },
+    Hooks: { once: (name, handler) => hooks.set(name, handler), on: (name, handler) => hooks.set(name, handler) },
     game: {
       user: { id: "gm", isGM: true },
       users: new Map([["player", { id: "player", isGM: false }]]),
@@ -130,6 +155,8 @@ test("the built module registers its API and routes macros through socketlib", a
   await hooks.get("init")();
   hooks.get("setup")();
   assert.equal(entry.socket, socket);
+  assert.deepEqual(Object.keys(sheet.PARTS), ["basics", id, "footer"]);
+  assert.equal(sheet.TABS.sheet.tabs.at(-1).id, id);
   assert.deepEqual([...handlers.keys()].sort(), ["executeAction", "macro"]);
 
   await entry.api.macro({ sceneID: false, content: "Prologue" }, true);
@@ -204,6 +231,64 @@ test("the built module registers its API and routes macros through socketlib", a
     await entry.api.macro({ sceneID: "A", activateScene: false }, true);
     t.mock.timers.tick(1000);
     assert.equal(sceneA.activate.mock.callCount(), 0);
+  });
+
+  await t.test("a group activation rolls once, skips redraws and allows a later visit", async () => {
+    const roll = t.mock.fn(async () => ({ results: [{ name: "<Cliff>", img: "cliff.webp" }] }));
+    const table = { visible: true, formula: "1d2", roll };
+    globals.game.tables = new Map([["lore", table]]);
+    globals.game.ready = true;
+    const options = { rollTable: "lore", randomText: "Fallback", bgFolder: "default", activateScene: true };
+    const scene = { id: "C", getFlag: () => ({ options }) };
+    const before = socket.executeForEveryone.mock.callCount();
+    const activate = (operation = {}, user = "gm") =>
+      hooks.get("updateScene")(scene, { active: true }, operation, user);
+    await activate();
+    await hooks.get("canvasInit")({ scene });
+    await hooks.get("updateScene")(scene, { name: "Renamed" }, {}, "gm");
+    assert.equal(roll.mock.callCount(), 1);
+    assert.deepEqual(roll.mock.calls[0].arguments, [{ recursive: false }]);
+    const payload = socket.executeForEveryone.mock.calls.at(-1).arguments[1];
+    assert.equal(payload.content, "&lt;Cliff>");
+    assert.equal(payload.bgImg, "cliff.webp");
+    assert.equal(payload.activateScene, false);
+    assert.equal(payload.rollTable, undefined);
+    await activate({ sceneTransitionsPlayed: true });
+    await activate({}, "otherGM");
+    await hooks.get("canvasInit")({ scene });
+    assert.equal(socket.executeForEveryone.mock.callCount(), before + 1);
+    await hooks.get("canvasInit")({ scene: { id: "blank", getFlag: () => null } });
+    await activate();
+    assert.equal(roll.mock.callCount(), 2);
+    options.autoPlay = false;
+    await activate();
+    assert.equal(roll.mock.callCount(), 2);
+  });
+
+  await t.test("a linked scene supplies its slide without changing recipients or rolling recursively", async () => {
+    const table = globals.game.tables.get("lore");
+    table.roll.mock.mockImplementationOnce(async () => ({ results: [{ documentUuid: "Scene.source" }] }));
+    globals.game.scenes.set("source", {
+      visible: true,
+      getFlag: () => ({
+        options: {
+          content: "Linked slide",
+          bgImg: "linked.webp",
+          audio: "voice.wav",
+          rollTable: "lore",
+          gmHide: true,
+          activateScene: true,
+        },
+      }),
+    });
+    await entry.api.macro({ rollTable: "lore", activateScene: false, gmHide: false }, true);
+    const payload = socket.executeForEveryone.mock.calls.at(-1).arguments[1];
+    assert.deepEqual([payload.content, payload.bgImg, payload.audio], ["Linked slide", "linked.webp", "voice.wav"]);
+    assert.equal(payload.activateScene, false);
+    assert.equal(payload.gmHide, false);
+    assert.equal(payload.rollTable, undefined);
+    await entry.api.macro({ rollTable: "missing", content: "Fallback" }, true);
+    assert.equal(socket.executeForEveryone.mock.calls.at(-1).arguments[1].content, "Fallback");
   });
 
   await t.test("players cannot send shared HTML or request scene activation", async () => {

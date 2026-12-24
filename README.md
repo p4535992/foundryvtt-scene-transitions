@@ -5,13 +5,13 @@ Scene Transitions lets a GM show players a title card, an image or a video while
 > [!NOTE]
 > This module is in maintenance mode. [Report an issue or request a feature](https://github.com/p4535992/foundryvtt-scene-transitions/issues).
 
+<!-- prettier-ignore -->
 ![Latest Release Download Count](https://img.shields.io/github/downloads/p4535992/foundryvtt-scene-transitions/latest/module.zip?color=2b82fc&label=DOWNLOADS&style=for-the-badge)
-[![Forge Installs](https://img.shields.io/badge/dynamic/json?label=Forge%20Installs&query=package.installs&suffix=%25&url=https%3A%2F%2Fforge-vtt.com%2Fapi%2Fbazaar%2Fpackage%2Fscene-transitions&colorB=006400&style=for-the-badge)](https://forge-vtt.com/bazaar#package=scene-transitions)
-![Foundry Core Compatible Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fp4535992%2Ffoundryvtt-scene-transitions%2Fmaster%2Fsrc%2Fmodule.json&label=Foundry%20Version&query=$.compatibility.verified&colorB=orange&style=for-the-badge)
-![Latest Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fp4535992%2Ffoundryvtt-scene-transitions%2Fmaster%2Fsrc%2Fmodule.json&label=Latest%20Release&prefix=v&query=$.version&colorB=red&style=for-the-badge)
+[![Forge Installs](<https://img.shields.io/badge/dynamic/json?label=Forge%20Installs&query=package.installs&suffix=%25&url=https%3A%2F%2Fforge-vtt.com%2Fapi%2Fbazaar%2Fpackage%2Fscene-transitions&colorB=006400&style=for-the-badge>)](https://forge-vtt.com/bazaar#package=scene-transitions)
+![Foundry Core Compatible Version](<https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fp4535992%2Ffoundryvtt-scene-transitions%2Fmaster%2Fsrc%2Fmodule.json&label=Foundry%20Version&query=$.compatibility.verified&colorB=orange&style=for-the-badge>)
+![Latest Version](<https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fp4535992%2Ffoundryvtt-scene-transitions%2Fmaster%2Fsrc%2Fmodule.json&label=Latest%20Release&prefix=v&query=$.version&colorB=red&style=for-the-badge>)
 [![Foundry Hub Endorsements](https://img.shields.io/endpoint?logoColor=white&url=https%3A%2F%2Fwww.foundryvtt-hub.com%2Fwp-json%2Fhubapi%2Fv1%2Fpackage%2Fscene-transitions%2Fshield%2Fendorsements&style=for-the-badge)](https://www.foundryvtt-hub.com/package/scene-transitions/)
 ![GitHub all releases](https://img.shields.io/github/downloads/p4535992/foundryvtt-scene-transitions/total?style=for-the-badge)
-[![Translation status](https://weblate.foundryvtt-hub.com/widgets/scene-transitions/-/287x66-black.png)](https://weblate.foundryvtt-hub.com/engage/scene-transitions/)
 
 ![Example of a transition between scenes](wiki/img/scene_transations_video.gif)
 
@@ -29,11 +29,17 @@ For Foundry VTT 9, use the [legacy manifest](https://raw.githubusercontent.com/D
 
 ## Play a transition
 
-1. As GM, right-click a scene and choose **Create Transition**.
-2. Add text, choose a background image or video, and set the duration and fades. **Activate Scene** switches scenes during playback. New transitions start with this option enabled unless you changed the world defaults. For existing transitions, check the saved value.
-3. Select **Save and Close**. Right-click the scene again and choose **Play Transition**.
+1. As GM in Foundry 14, open **Scene Configuration → Transitions** and click **Create Transition**. The scene's right-click menu also opens this tab.
+2. Add text in **Content**, choose an image or video in **Media**, then set audio and fades in **Playback**. Click **Play preview** to try the unsaved settings in the tab. Only you see and hear this preview.
+3. Leave **Play on scene open** enabled for automatic playback and click **Save Changes**. Disable it for manual playback only.
 
-Use **Edit Transition** to update a saved transition or **Delete Transition** to remove it. In module settings, **Configure Default Options** sets the starting values for new transitions.
+When the GM activates a scene, the group sees the same transition. A private visit or a login plays it only on that client. Returning to a scene plays it again. Redrawing the canvas or switching levels within the same scene keeps the current slide.
+
+Right-click a scene and choose **Play Transition** to start it manually. **Audience → Activate Scene** controls whether that command also switches scenes. Use **Edit Transition** to update a saved transition or **Delete Transition** to remove it. Foundry 13 uses the standalone editor. In module settings, **Configure Default Options** sets the starting values for new transitions.
+
+![Foundry 14 scene configuration with live preview and a selected RollTable](wiki/img/scene-transitions-tab-v14.png)
+
+[Earlier editor](wiki/img/preview.png) · [Earlier preview](wiki/img/preview2.png)
 
 ### End a transition
 
@@ -51,8 +57,15 @@ await game.modules.get("scene-transitions").api.end();
 - For a different tip or piece of lore each time, enter one choice per line in **Random text**. Use **Random image folder** to pick an image from a folder in User Data. The GM's client makes each choice once and sends the result to all viewers.
 - With **Share Media** enabled, choose a fixed image or video and click **Open in Share Media** to select recipients in that module.
 
-![Editing a transition](wiki/img/preview.png)
-![Transition preview](wiki/img/preview2.png)
+### Randomize a transition with a RollTable
+
+Select a world RollTable next to **Play on scene open**. Click **Play preview** to try a roll before saving.
+
+- Use the result's name for a caption and its image for a background. A result with no name can use its description. Missing fields keep the scene's own choices.
+- For a complete alternative, drag a configured scene into the table as a document result. Its text, media, timing and appearance play over the original destination. The original audience settings apply. Linked scenes do not roll their own tables.
+- Foundry uses the table's formula and ranges. The first matching result is used. Previewing and playing leave the chat and drawn flags untouched. Results may repeat.
+
+The activating GM rolls once for the group. A private visit uses that user's access to the table and linked scene. When a result is unavailable, the module falls back to the scene's settings.
 
 ### From a journal
 

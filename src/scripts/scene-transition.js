@@ -21,7 +21,7 @@ export function styleSlide(element, options, preview = false) {
   }
   const video = oldVideo ?? document.createElement("video");
   video.playsInline = true;
-  video.autoplay = preview;
+  video.autoplay = false;
   video.loop = options.bgLoop;
   video.muted = preview || options.bgMuted;
   video.volume = options.volume;
@@ -32,16 +32,39 @@ export function styleSlide(element, options, preview = false) {
   return video;
 }
 
+/** Keep preview and live playback on the same clock, including slow video metadata. */
+export function scheduleSlideEnd(video, delay, finish) {
+  if (!delay) return;
+  let timer;
+  const cancel = () => {
+    clearTimeout(timer);
+    video?.removeEventListener("loadedmetadata", schedule);
+  };
+  const schedule = () => {
+    clearTimeout(timer);
+    const duration = Number.isFinite(video?.duration) && video.duration > 0 ? video.duration * 1000 : delay;
+    timer = setTimeout(() => {
+      cancel();
+      finish();
+    }, duration);
+  };
+  if (video && video.readyState < 1) video.addEventListener("loadedmetadata", schedule, { once: true });
+  schedule();
+  return cancel;
+}
+
 /** Own a single overlay and all of its asynchronous work. */
 export class SceneTransition {
   /** @type {SceneTransition | null} */
   static activeTransition = null;
-  #timer;
+  #cancelEnd;
+  #fadeTimer;
   #audio;
   #animation;
   #closing = false;
 
   constructor(options) {
+    this.autoSceneId = options.autoSceneId;
     this.options = new SceneTransitionOptions(options, worldDefaults());
   }
 
@@ -84,23 +107,13 @@ export class SceneTransition {
     });
     document.body.append(element);
     if (options.fadeIn) this.#animation = element.animate({ opacity: [0, 1] }, options.fadeIn);
-    this.#schedule(options.delay);
+    this.#cancelEnd = scheduleSlideEnd(video, options.delay, () => this.destroy());
     if (video) {
-      const useDuration = () => {
-        if (!this.#closing && options.delay && Number.isFinite(video.duration)) this.#schedule(video.duration * 1000);
-      };
-      if (video.readyState >= 1) useDuration();
-      else video.addEventListener("loadedmetadata", useDuration, { once: true });
       video.play().catch((error) => {
         if (!this.#closing) console.warn("Scene Transitions | Video playback failed", error);
       });
     }
     if (options.audio) void this.#playAudio();
-  }
-
-  #schedule(delay) {
-    clearTimeout(this.#timer);
-    if (delay > 0) this.#timer = setTimeout(() => this.destroy(), delay);
   }
 
   async #playAudio() {
@@ -118,7 +131,8 @@ export class SceneTransition {
   destroy(instant = false) {
     if (this.#closing && !instant) return;
     this.#closing = true;
-    clearTimeout(this.#timer);
+    this.#cancelEnd?.();
+    clearTimeout(this.#fadeTimer);
     this.#animation?.cancel();
     const fade = instant ? 0 : this.options.fadeOut;
     if (this.#audio) {
@@ -130,7 +144,7 @@ export class SceneTransition {
     if (fade && this.element) {
       this.#animation = this.element.animate({ opacity: [1, 0] }, { duration: fade, fill: "forwards" });
       // Foundry or the browser may pause animation frames on an idle display.
-      this.#timer = setTimeout(() => this.#detach(), fade);
+      this.#fadeTimer = setTimeout(() => this.#detach(), fade);
       return;
     }
     this.#detach();

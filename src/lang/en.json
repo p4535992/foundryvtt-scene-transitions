@@ -67,7 +67,7 @@
       },
       "activateScene": {
         "label": "Activate Scene",
-        "note": "Activate the scene when the transition is played"
+        "note": "Switch scenes when using Play Transition from the menu."
       },
       "bgImg": {
         "label": "Image/Video"
@@ -154,6 +154,22 @@
     "share": "Open in Share Media",
     "socketUnavailable": "Enable socketlib before playing a transition.",
     "choosePage": "Select a journal page",
-    "noPage": "No supported journal pages found."
+    "noPage": "No supported journal pages found.",
+    "tab": "Transitions",
+    "intro": "Create a transition to show when this scene opens. You can try it here before saving the scene.",
+    "preview": "Local preview",
+    "playPreview": "Play preview",
+    "stopPreview": "Stop",
+    "autoPlay": "Play on scene open",
+    "table": "RollTable for this transition",
+    "noTable": "No RollTable",
+    "tableHint": "Each play rolls once. A result can supply text and an image, or link to a scene to use its transition. Try it with Play preview.",
+    "tableMissing": "RollTable unavailable",
+    "tableEmpty": "No usable result",
+    "tableSceneMissing": "The linked scene has no available transition",
+    "tableError": "{reason}. Using this scene's settings.",
+    "media": "Media",
+    "playback": "Playback",
+    "audience": "Audience"
   }
 }

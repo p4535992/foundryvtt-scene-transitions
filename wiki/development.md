@@ -46,6 +46,9 @@ The Node tests use substitutes for Foundry and socketlib. Before changing the ve
 3. Dismiss a slide as a player and check that the GM still sees it. Enable **Hide for GM** on a saved transition, then test **End Scene Transition** from its context menu.
 4. Choose an image folder and enter several tips. Compare the selected image and text on both clients. With Share Media enabled, check that its selector receives the fixed media path.
 5. Play the second page of a journal from its header and the first page from the directory. Run the [macro example](api.md) and check that the active scene stays the same.
+6. On Foundry 14, open **Scene Configuration → Transitions**. Try a RollTable in **Play preview** and confirm the player sees nothing. Save and reopen the scene to check the selected table.
+7. Activate the scene normally and check for one shared result. Visit another scene privately and return. Only the GM should see that visit. Test a linked scene result and confirm it leaves the destination unchanged.
+8. Disable **Play on scene open** and switch away and back. Verify that **Play Transition** still works and that saving a scene with no transition leaves its flags untouched.
 
 ## Compendium edits
 

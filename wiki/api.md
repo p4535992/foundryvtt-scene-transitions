@@ -47,6 +47,13 @@ Leave `fromSocket` unset. A resolved macro call indicates that the module dispat
 
 ## Random tips and backgrounds
 
+Pass `rollTable` with a world RollTable ID to use a result's caption and image or a linked scene's transition. The GM rolls once per broadcast. Review [the scene and RollTable settings](../README.md#randomize-a-transition-with-a-rolltable) for how results are selected. `autoPlay` controls automatic playback on configured scenes. Explicit macro calls always play.
+
+```js
+const table = game.tables.getName("Travel encounters");
+if (table) await game.modules.get("scene-transitions").api.macro({ rollTable: table.id, delay: 5000 }, true);
+```
+
 Pass arrays of formatted strings and image paths to pick one of each for all viewers. Alternatively, `randomText` accepts newline-separated plain text and `bgFolder` accepts a folder relative to User Data. Nonempty lines take priority over `content`. If the folder has no usable images, playback falls back to `bgImg`.
 
 ```js

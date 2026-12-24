@@ -52,41 +52,167 @@
     }
 }
 
-.scene-transitions-form {
-    .window-content {
-        overflow: hidden;
+.scene-transitions-form .window-content {
+    overflow: hidden;
+}
+.scene-config .sheet-tabs:has([data-tab="scene-transitions"]) {
+    flex-wrap: wrap;
+    gap: 0.3rem 0.6rem;
+    padding-inline: 0.55rem;
+}
+.scene-transitions-tab.active {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+.scene-transitions-tab .st-create {
+    text-align: center;
+    padding: 2rem;
+    display: grid;
+    justify-items: center;
+    gap: 0.75rem;
+    > i {
+        font-size: 2.8rem;
+        color: var(--color-text-secondary);
     }
-    .scene-transitions-fields {
-        display: grid;
-        grid-template-rows: auto minmax(0, 1fr) auto;
-        gap: 0.75rem;
-        height: 100%;
-        min-height: 0;
+    h3,
+    p {
+        margin: 0;
+    }
+}
+.st-editor {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    gap: 0.65rem;
+    height: 100%;
+    [hidden] {
+        display: none !important;
+    }
+    .st-screen {
+        border: 1px solid var(--color-border);
+        border-radius: 6px;
+        background: #191c24;
+        overflow: hidden;
+        flex-shrink: 0;
     }
     .scene-transitions-preview {
         position: relative;
         display: grid;
-        height: clamp(80px, 16vh, 150px);
-        border-radius: 4px;
-        border: 1px solid var(--color-border-light-2);
+        height: clamp(90px, 18vh, 172px);
     }
-    .scrollable {
+    .st-transport,
+    .st-options,
+    .st-toggle,
+    .st-table,
+    .st-options label {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .st-transport {
+        padding: 0.3rem 0.6rem;
+        color: #e9ebf2;
+        font-size: 0.88em;
+        > span i {
+            color: #bfc8db;
+            margin-right: 0.28rem;
+        }
+        output {
+            margin-left: auto;
+            font-variant-numeric: tabular-nums;
+        }
+        button {
+            background: #e2e8fa;
+            color: #18213c;
+            font-weight: 600;
+            padding-inline: 0.8rem;
+            width: auto;
+            height: 1.75rem;
+            &:hover,
+            &:focus-visible {
+                background: white;
+            }
+        }
+    }
+    .st-options {
+        justify-content: space-between;
+    }
+    .st-table {
+        width: 53%;
+        min-width: 0;
+    }
+    .st-table select {
+        width: 100%;
+        min-width: 0;
+    }
+    .st-nav {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 3px;
+        border-bottom: 1px solid var(--color-border-light-2);
+        button {
+            border: 0;
+            border-radius: 4px 4px 0 0;
+            border-bottom: 3px solid transparent;
+            color: inherit;
+            background: transparent;
+            font-size: 0.95em;
+            min-width: 0;
+            padding: 0.2rem;
+            &[aria-pressed="true"],
+            &:hover,
+            &:focus-visible {
+                background: color-mix(in srgb, currentColor 8%, transparent);
+                border-bottom-color: var(--color-warm-2, #d77836);
+            }
+        }
+    }
+    .st-panels {
         min-height: 0;
+        height: clamp(170px, 32vh, 310px);
         overflow: auto;
-        padding-inline: 0.3rem;
+        padding-inline: 2px 6px;
+        [data-section] {
+            display: grid;
+            gap: 0.65rem;
+        }
+        p.hint {
+            margin: 0;
+        }
+        .st-toggle + .hint {
+            margin: -0.35rem 0 0 1.65rem;
+        }
+        .st-share {
+            justify-self: end;
+        }
     }
-    fieldset {
-        margin-bottom: 0.7rem;
+    .st-pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: center;
+        gap: 0.65rem;
+        label:not(.st-toggle) {
+            display: grid;
+            gap: 0.3rem;
+        }
     }
-    .form-group > span {
-        flex: 1;
+    .st-times {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     prose-mirror {
         display: flex;
         flex-direction: column;
-        height: 180px;
+        height: 140px;
+    }
+    textarea {
+        width: 100%;
+        margin-top: 0.3rem;
     }
     audio {
         width: 100%;
     }
+}
+.scene-transitions-form .st-panels {
+    flex: 1;
 }

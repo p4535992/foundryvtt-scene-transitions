@@ -1,11 +1,11 @@
 import "./styles/module.scss";
-import API from "./scripts/api.js";
+import API, { registerScenePlayback } from "./scripts/api.js";
 import CONSTANTS, { MODULE_ID } from "./scripts/constants.js";
-import TransitionForm from "./scripts/forms/edit-transition-form.js";
+import { editSceneTransition, registerEditor } from "./scripts/forms/edit-transition-form.js";
 import { registerSettings } from "./scripts/settings.js";
 import { registerSocket } from "./scripts/socket.js";
 import { SceneTransition } from "./scripts/scene-transition.js";
-import { SceneTransitionOptions, worldDefaults } from "./scripts/scene-transition-options.js";
+import { sceneOptions } from "./scripts/scene-transition-options.js";
 import { playJournal, playPage } from "./scripts/utils.js";
 
 Hooks.once("socketlib.ready", () => registerSocket(API.executeAction));
@@ -15,6 +15,8 @@ Hooks.once("init", () => {
 });
 Hooks.once("setup", () => {
   game.modules.get(MODULE_ID).api = API;
+  registerEditor();
+  registerScenePlayback();
 });
 Hooks.once("devModeReady", ({ registerPackageDebugFlag }) => registerPackageDebugFlag(MODULE_ID));
 
@@ -35,14 +37,13 @@ Hooks.on("getSceneContextOptions", (app, items) => {
   if (!game.user.isGM) return;
   const getScene = (row) => game.scenes.get(rowId(row));
   const saved = (row) => getScene(row)?.getFlag(MODULE_ID, "transition");
-  const edit = (row) => new TransitionForm({ scene: getScene(row) }).render({ force: true });
+  const edit = (row) => editSceneTransition(getScene(row));
   items.push(
     menuItem("label.createTransition", "plus-square", (row) => getScene(row) && !saved(row), edit),
     menuItem("label.editTransition", "pen-to-square", saved, edit),
     menuItem("label.playTransition", "play-circle", saved, (row) => {
-      const flag = saved(row);
-      const options = new SceneTransitionOptions(flag.options ?? flag, worldDefaults());
-      return API.macro({ ...options, sceneID: getScene(row).id }, true);
+      const scene = getScene(row);
+      return API.macro({ ...sceneOptions(scene), sceneID: scene.id }, true);
     }),
     menuItem(
       "endSceneTransition",

@@ -34,6 +34,8 @@ const CONSTANTS = {
     transparent: false,
     bgFolder: "",
     randomText: "",
+    autoPlay: true,
+    rollTable: "",
   },
   SETTING: {
     DEBUG: "debug",

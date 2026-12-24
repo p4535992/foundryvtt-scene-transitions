@@ -4,6 +4,9 @@
 
 ### Added
 
+- Edit and preview transitions in a dedicated Foundry 14 scene configuration tab.
+- Play configured transitions on scene entry. The GM can turn off **Play on scene open** per scene.
+- Select a world RollTable for randomized captions, images or another scene's complete transition.
 - Choose a random background from a User Data folder and a random line of text once per group ([#16](https://github.com/p4535992/foundryvtt-scene-transitions/issues/16), [#18](https://github.com/p4535992/foundryvtt-scene-transitions/issues/18)).
 - Open the selected image or video in Share Media when enabled ([#31](https://github.com/p4535992/foundryvtt-scene-transitions/issues/31)).
 - Show the scene behind transparent images ([#43](https://github.com/p4535992/foundryvtt-scene-transitions/issues/43)).
